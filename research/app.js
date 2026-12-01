@@ -853,7 +853,7 @@
   function matchesSearch(e) {
     if (!searchTerm) return true;
     const q = searchTerm.toLowerCase();
-    const blob = [e.id, e.type, displayName(e), e.notes, e.sources, JSON.stringify(e.properties || {})].join(" ").toLowerCase();
+    const blob = [e.id, e.type, displayName(e), e.notes, e.sources, JSON.stringify(searchableProperties(e.properties))].join(" ").toLowerCase();
     if (blob.includes(q)) return true;
     return (graph.links || []).some((l) => {
       if (l.from !== e.id && l.to !== e.id) return false;
@@ -1491,7 +1491,7 @@
     if (!e) return;
     const ti = typeInfo(e.type);
     const props = e.properties || {};
-    const kv = Object.keys(props).filter((k) => props[k] !== "" && props[k] != null)
+    const kv = Object.keys(props).filter((k) => props[k] !== "" && props[k] != null && !isPhotoProp(k, props[k]))
       .map((k) => `<div class="kv"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v">${esc(props[k])}</div></div>`)
       .join("");
     const conns = neighbours(id).map(({ entity, link }) => {
@@ -1515,7 +1515,7 @@
     const there = isEvent ? neighbours(id, "Person").concat(neighbours(id, "Pet")) : [];
     const thereHtml = isEvent ? `<div class="sec-label">Who was there</div><div>${there.map(({ entity, link }) =>
       `<button type="button" class="person-chip${linkStatus(link) === "research" ? " research" : ""}" data-open="${esc(entity.id)}">${esc(displayName(entity))}</button>`).join("") || "<span class='empty'>Nobody linked yet. Add a link such as “was at”.</span>"}</div>` : "";
-    el.innerHTML = `
+    const body = `
       <div class="type-pill" style="color:${ti.color}">${esc(ti.label)}</div>
       <div class="name">${esc(displayName(e))}</div>
       <div class="meta">${esc(e.id)}${e.sources ? " · " + esc(e.sources) : ""}${e.updated ? " · updated " + esc(e.updated) : ""}</div>
@@ -1525,12 +1525,14 @@
       <div class="actions">
         <button type="button" class="textbtn gold" data-edit="${esc(e.id)}">Edit</button>
         <button type="button" class="textbtn gold" data-add-link="${esc(e.id)}">Add link</button>
+        ${photoAddHtml(e)}
         ${e.type === "Person" ? `<button type="button" class="textbtn" data-open-profile="${esc(e.id)}">Open profile</button>` : ""}
         <button type="button" class="textbtn warn" data-delete="${esc(e.id)}">Delete</button>
       </div>
       <div class="sec-label">Connections</div>
       <ul class="conn-list">${conns || "<li class='empty'>No links yet.</li>"}</ul>
     `;
+    el.innerHTML = withPhotoLayout(e, body);
     bindPanel(el);
   }
   function bindPanel(el) {
@@ -1544,6 +1546,7 @@
     el.querySelectorAll("[data-delete]").forEach((b) => b.addEventListener("click", () => deleteEntity(b.dataset.delete)));
     el.querySelectorAll("[data-confirm-link]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); confirmLink(b.dataset.confirmLink); }));
     el.querySelectorAll("[data-reject-link]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); rejectLink(b.dataset.rejectLink); }));
+    bindPhotoSlot(el);
   }
   function confirmLink(id) {
     const l = (graph.links || []).find((x) => x.id === id);
@@ -1563,6 +1566,164 @@
     renderAll();
     if (selectedId) selectEntity(selectedId);
     toast("Research link removed. Click Save to encrypt a new copy.");
+  }
+
+  /* One photo per person, kept on that person inside this tab's graph.
+     Save encrypts it with the rest of this tab's file. Never a public image. */
+  const PHOTO_MAX_EDGE = 480;
+  const PHOTO_MAX_CHARS = 180000;
+
+  function isPhotoProp(key, value) {
+    if (key === "photo") return true;
+    return typeof value === "string" && value.slice(0, 11) === "data:image/";
+  }
+  function searchableProperties(props) {
+    const copy = {};
+    Object.keys(props || {}).forEach((k) => {
+      if (!isPhotoProp(k, props[k])) copy[k] = props[k];
+    });
+    return copy;
+  }
+  function personPhotoSrc(entity) {
+    if (!entity || entity.type !== "Person") return "";
+    const raw = entity.properties && entity.properties.photo;
+    if (typeof raw !== "string") return "";
+    const src = raw.trim();
+    if (src.length < 32 || src.length > PHOTO_MAX_CHARS) return "";
+    if (!/^data:image\/jpeg;base64,[a-z0-9+/]+={0,2}$/i.test(src)) return "";
+    return src;
+  }
+  /* Nothing is drawn until a photo exists. No frame, no placeholder. */
+  function photoBlockHtml(entity) {
+    const src = personPhotoSrc(entity);
+    if (!src) return "";
+    const id = esc(entity.id);
+    const name = esc(displayName(entity));
+    return `
+      <div class="photo-slot" data-photo-for="${id}" data-photo-state="set">
+        <img class="photo-img" alt="Photo of ${name}" src="${esc(src)}">
+        <div class="photo-actions">
+          <button type="button" class="textbtn" data-photo-pick="${id}">Replace</button>
+          <button type="button" class="textbtn warn" data-photo-clear="${id}">Remove</button>
+        </div>
+        <input class="photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" data-photo-file="${id}" hidden aria-label="Replace the photo of ${name}">
+      </div>`;
+  }
+  function photoAddHtml(entity) {
+    if (!entity || entity.type !== "Person" || personPhotoSrc(entity)) return "";
+    const id = esc(entity.id);
+    const name = esc(displayName(entity));
+    return `<button type="button" class="textbtn" data-photo-pick="${id}">Add photo</button><input class="photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" data-photo-file="${id}" hidden aria-label="Choose a photo of ${name}">`;
+  }
+  function withPhotoLayout(entity, inner) {
+    const photo = entity && entity.type === "Person" ? photoBlockHtml(entity) : "";
+    if (!photo) return inner;
+    return `<div class="person-entry has-photo">${photo}<div class="person-entry-body">${inner}</div></div>`;
+  }
+  function cssAttr(value) {
+    return String(value == null ? "" : value).replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
+  }
+  function bindPhotoSlot(root) {
+    if (!root) return;
+    root.querySelectorAll("[data-photo-pick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = root.querySelector("[data-photo-file=\"" + cssAttr(btn.dataset.photoPick) + "\"]");
+        if (input) input.click();
+      });
+    });
+    root.querySelectorAll("[data-photo-file]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        const id = input.dataset.photoFile;
+        input.value = "";
+        if (file && id) void setPersonPhoto(id, file);
+      });
+    });
+    root.querySelectorAll("[data-photo-clear]").forEach((btn) => {
+      btn.addEventListener("click", () => clearPersonPhoto(btn.dataset.photoClear));
+    });
+  }
+  function loadPhotoElement(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("That file could not be read as a photo."));
+      };
+      img.src = url;
+    });
+  }
+  async function photoFileToDataUrl(file) {
+    if (!file) throw new Error("Choose one photo.");
+    if (file.type && !/^image\/(jpeg|png|webp|gif|bmp)$/i.test(file.type)) {
+      throw new Error("Choose a JPEG, PNG or WebP photo.");
+    }
+    if (/\.svg$/i.test(file.name || "") || /svg/i.test(file.type || "")) {
+      throw new Error("Choose a JPEG, PNG or WebP photo.");
+    }
+    if (file.size > 12 * 1024 * 1024) throw new Error("That photo is too large to attach.");
+    const img = await loadPhotoElement(file);
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) throw new Error("That file could not be read as a photo.");
+    if (iw * ih > 40000000) throw new Error("That photo is too large to attach.");
+    const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(iw, ih));
+    const w = Math.max(1, Math.round(iw * scale));
+    const h = Math.max(1, Math.round(ih * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#0a4348";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    let quality = 0.82;
+    let dataUrl = canvas.toDataURL("image/jpeg", quality);
+    while (dataUrl.length > PHOTO_MAX_CHARS && quality > 0.5) {
+      quality = Math.round((quality - 0.08) * 100) / 100;
+      dataUrl = canvas.toDataURL("image/jpeg", quality);
+    }
+    if (!personPhotoSrc({ type: "Person", properties: { photo: dataUrl } })) {
+      throw new Error("That photo is still too large after resizing. Try a smaller picture.");
+    }
+    return dataUrl;
+  }
+  function refreshPersonPhoto(id) {
+    if (currentView === "person") selectedId = id;
+    renderAll();
+  }
+  async function setPersonPhoto(id, file) {
+    const owner = subjectId;
+    const before = entityById(id);
+    if (!before || before.type !== "Person" || !graph) return;
+    let dataUrl;
+    try {
+      dataUrl = await photoFileToDataUrl(file);
+    } catch (err) {
+      if (subjectId === owner) toast((err && err.message) || "Could not attach that photo.");
+      return;
+    }
+    if (subjectId !== owner || !graph) return;
+    const current = entityById(id);
+    if (!current || current.type !== "Person") return;
+    if (!current.properties || typeof current.properties !== "object") current.properties = {};
+    current.properties.photo = dataUrl;
+    markDirty();
+    refreshPersonPhoto(id);
+    toast("Photo kept for this person in this tab. Click Save to encrypt it into this tab's file.");
+  }
+  function clearPersonPhoto(id) {
+    const current = entityById(id);
+    if (!current || current.type !== "Person" || !current.properties || !current.properties.photo) return;
+    delete current.properties.photo;
+    markDirty();
+    refreshPersonPhoto(id);
+    toast("Photo removed. Click Save to encrypt this tab's file without it.");
   }
 
   function renderPersonProfile(id) {
@@ -1603,7 +1764,7 @@
       `<button type="button" class="person-chip${linkStatus(link) === "research" ? " research" : ""}" data-open="${esc(entity.id)}">${esc(displayName(entity))}<small style="display:block;color:var(--dim)">${linkStatus(link) === "research" ? "Research · " : ""}${esc(link.label || "")}</small></button>`
     ).join("") || "<span class='empty'>None listed.</span>";
 
-    wrap.innerHTML = `
+    const profile = `
       <div class="grid-2">
         <div class="blk">
           <h3>Key facts</h3>
@@ -1613,6 +1774,7 @@
           <div class="actions">
             <button type="button" class="textbtn gold" data-edit="${esc(e.id)}">Edit person</button>
             <button type="button" class="textbtn gold" data-add-link="${esc(e.id)}">Add link</button>
+            ${photoAddHtml(e)}
           </div>
         </div>
         <div class="blk pink">
@@ -1640,8 +1802,9 @@
           <div class="sec-label">Dislikes</div>${chips(dislikes)}
           <div class="sec-label">Organisations</div>${chips(orgs)}
         </div>
-      </div>
-    `;
+      </div>`;
+    wrap.innerHTML = withPhotoLayout(e, profile);
+    bindPhotoSlot(wrap);
     wrap.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => {
       const target = entityById(b.dataset.open);
       if (target && target.type === "Person") {
@@ -1942,6 +2105,7 @@
       if (existing) {
         const editable = new Set(["birthday","relationship","nickname","likes","dislikes","important_names","how_we_met","address","city","kind","date","location","description","group","recurring","status","category","website","summary"]);
         Object.keys(existing.properties || {}).forEach((k) => { if (!editable.has(k)) newProps[k] = existing.properties[k]; });
+        if (t !== "Person") delete newProps.photo;
         existing.type = t;
         existing.value = name;
         existing.display = name;

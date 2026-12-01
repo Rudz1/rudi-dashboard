@@ -112,9 +112,20 @@ button{cursor:pointer}
 .research-legend{font-size:.68rem;color:var(--gold);font-weight:700;letter-spacing:.04em}
 .research-legend em{font-style:normal;font-weight:800;margin-right:.15rem}
 
+.cy-stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
 #cy{flex:1;min-height:0;width:100%;background:
   radial-gradient(ellipse 50% 40% at 50% 30%, rgba(92,225,197,.05), transparent 70%),
   var(--bg)}
+/* Selected person's photo, in the empty band above the hub. Hidden when they have none. */
+.graph-photo{
+  position:absolute;z-index:4;margin:0;pointer-events:none;
+  width:clamp(6.75rem, 28%, 16.5rem);
+}
+.graph-photo .photo-slot{width:100%}
+.graph-photo .photo-img{
+  width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:.85rem;
+  box-shadow:0 14px 36px rgba(0,0,0,.38);
+}
 
 .panel{background:var(--card);border-left:1px solid var(--line);overflow:auto;padding:.85rem .9rem 1.2rem;min-height:0}
 .panel h2{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:800;margin:0 0 .5rem}
@@ -193,7 +204,9 @@ button{cursor:pointer}
   .brand{margin-right:0}
   .top-tools .search{order:5;flex-basis:100%;min-width:0}
   #graph-view.on{min-height:0}
+  .cy-stage{min-height:0}
   #cy{min-height:0}
+  .graph-photo{width:clamp(5.25rem, 34%, 7.5rem)}
   .page{padding:.7rem .7rem 5rem}
 }
 
@@ -215,7 +228,6 @@ button{cursor:pointer}
 .person-entry-body{min-width:0}
 .photo-slot{min-width:0}
 .photo-img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:.75rem}
-.panel .person-entry.has-photo{grid-template-columns:6.25rem minmax(0,1fr);gap:.55rem .65rem}
 @media (max-width:820px){
   .person-entry.has-photo{grid-template-columns:6.25rem minmax(0,1fr);gap:.5rem .6rem}
 }

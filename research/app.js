@@ -840,7 +840,7 @@
   function matchesSearch(e) {
     if (!searchTerm) return true;
     const q = searchTerm.toLowerCase();
-    const blob = [e.id, e.type, displayName(e), e.notes, e.sources, JSON.stringify(e.properties || {})].join(" ").toLowerCase();
+    const blob = [e.id, e.type, displayName(e), e.notes, e.sources, JSON.stringify(searchableProperties(e.properties))].join(" ").toLowerCase();
     if (blob.includes(q)) return true;
     return (graph.links || []).some((l) => {
       if (l.from !== e.id && l.to !== e.id) return false;
@@ -1478,7 +1478,7 @@
     if (!e) return;
     const ti = typeInfo(e.type);
     const props = e.properties || {};
-    const kv = Object.keys(props).filter((k) => props[k] !== "" && props[k] != null)
+    const kv = Object.keys(props).filter((k) => props[k] !== "" && props[k] != null && !isPhotoProp(k, props[k]))
       .map((k) => `<div class="kv"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v">${esc(props[k])}</div></div>`)
       .join("");
     const conns = neighbours(id).map(({ entity, link }) => {
@@ -1502,7 +1502,7 @@
     const there = isEvent ? neighbours(id, "Person").concat(neighbours(id, "Pet")) : [];
     const thereHtml = isEvent ? `<div class="sec-label">Who was there</div><div>${there.map(({ entity, link }) =>
       `<button type="button" class="person-chip${linkStatus(link) === "research" ? " research" : ""}" data-open="${esc(entity.id)}">${esc(displayName(entity))}</button>`).join("") || "<span class='empty'>Nobody linked yet. Add a link such as “was at”.</span>"}</div>` : "";
-    el.innerHTML = `
+    const body = `
       <div class="type-pill" style="color:${ti.color}">${esc(ti.label)}</div>
       <div class="name">${esc(displayName(e))}</div>
       <div class="meta">${esc(e.id)}${e.sources ? " · " + esc(e.sources) : ""}${e.updated ? " · updated " + esc(e.updated) : ""}</div>
@@ -1518,6 +1518,7 @@
       <div class="sec-label">Connections</div>
       <ul class="conn-list">${conns || "<li class='empty'>No links yet.</li>"}</ul>
     `;
+    el.innerHTML = withPhotoLayout(e, body);
     bindPanel(el);
   }
   function bindPanel(el) {
@@ -1550,6 +1551,43 @@
     renderAll();
     if (selectedId) selectEntity(selectedId);
     toast("Research link removed. Click Save to encrypt a new copy.");
+  }
+
+  /* One photo per person, already stored on that person inside this tab's graph.
+     The page only displays it. It never adds, replaces or removes a photo. */
+  const PHOTO_MAX_CHARS = 180000;
+
+  function isPhotoProp(key, value) {
+    if (key === "photo") return true;
+    return typeof value === "string" && value.slice(0, 11) === "data:image/";
+  }
+  function searchableProperties(props) {
+    const copy = {};
+    Object.keys(props || {}).forEach((k) => {
+      if (!isPhotoProp(k, props[k])) copy[k] = props[k];
+    });
+    return copy;
+  }
+  function personPhotoSrc(entity) {
+    if (!entity || entity.type !== "Person") return "";
+    const raw = entity.properties && entity.properties.photo;
+    if (typeof raw !== "string") return "";
+    const src = raw.trim();
+    if (src.length < 32 || src.length > PHOTO_MAX_CHARS) return "";
+    if (!/^data:image\/jpeg;base64,[a-z0-9+/]+={0,2}$/i.test(src)) return "";
+    return src;
+  }
+  function photoBlockHtml(entity) {
+    const src = personPhotoSrc(entity);
+    if (!src) return "";
+    const id = esc(entity.id);
+    const name = esc(displayName(entity));
+    return `<div class="photo-slot" data-photo-for="${id}"><img class="photo-img" alt="Photo of ${name}" src="${esc(src)}"></div>`;
+  }
+  function withPhotoLayout(entity, inner) {
+    const photo = entity && entity.type === "Person" ? photoBlockHtml(entity) : "";
+    if (!photo) return inner;
+    return `<div class="person-entry has-photo">${photo}<div class="person-entry-body">${inner}</div></div>`;
   }
 
   function renderPersonProfile(id) {
@@ -1590,7 +1628,7 @@
       `<button type="button" class="person-chip${linkStatus(link) === "research" ? " research" : ""}" data-open="${esc(entity.id)}">${esc(displayName(entity))}<small style="display:block;color:var(--dim)">${linkStatus(link) === "research" ? "Research · " : ""}${esc(link.label || "")}</small></button>`
     ).join("") || "<span class='empty'>None listed.</span>";
 
-    wrap.innerHTML = `
+    const profile = `
       <div class="grid-2">
         <div class="blk">
           <h3>Key facts</h3>
@@ -1627,8 +1665,8 @@
           <div class="sec-label">Dislikes</div>${chips(dislikes)}
           <div class="sec-label">Organisations</div>${chips(orgs)}
         </div>
-      </div>
-    `;
+      </div>`;
+    wrap.innerHTML = withPhotoLayout(e, profile);
     wrap.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => {
       const target = entityById(b.dataset.open);
       if (target && target.type === "Person") {
@@ -1929,6 +1967,7 @@
       if (existing) {
         const editable = new Set(["birthday","relationship","nickname","likes","dislikes","important_names","how_we_met","address","city","kind","date","location","description","group","recurring","status","category","website","summary"]);
         Object.keys(existing.properties || {}).forEach((k) => { if (!editable.has(k)) newProps[k] = existing.properties[k]; });
+        if (t !== "Person") delete newProps.photo;
         existing.type = t;
         existing.value = name;
         existing.display = name;

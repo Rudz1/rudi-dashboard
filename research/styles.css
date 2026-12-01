@@ -208,20 +208,14 @@ button{cursor:pointer}
 .modal .note.ok{color:var(--ok)}
 .textbtn.on-save{border-color:rgba(123,224,176,.45);color:var(--ok)}
 
-/* One photo per person. Rendered only when that person has a photo. */
+/* One photo per person. Shown only when that person already has one. */
 .person-entry.has-photo{
   display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:.75rem 1rem;align-items:start;
 }
 .person-entry-body{min-width:0}
 .photo-slot{min-width:0}
-.photo-img{
-  width:100%;aspect-ratio:1;object-fit:cover;display:block;
-  border-radius:.75rem;border:1px solid var(--line);
-}
-.photo-actions{display:flex;flex-direction:column;gap:.3rem;margin-top:.4rem}
-.photo-actions .textbtn{width:100%;padding:.28rem .35rem;font-size:.68rem;letter-spacing:.02em}
+.photo-img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:.75rem}
 .panel .person-entry.has-photo{grid-template-columns:6.25rem minmax(0,1fr);gap:.55rem .65rem}
-.panel .photo-actions .textbtn{font-size:.62rem;padding:.22rem .28rem}
 @media (max-width:820px){
   .person-entry.has-photo{grid-template-columns:6.25rem minmax(0,1fr);gap:.5rem .6rem}
 }

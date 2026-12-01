@@ -1,20 +1,21 @@
 # Research
 
-Two private maps, kept apart. This page is not linked from the dashboard and it is not indexed. Lizzie and Heather each have their own encrypted file. There is no merged view: opening a tab loads only that file and shows only that graph.
+Separate private maps, kept apart. This page is not linked from the dashboard and it is not indexed. Lizzie, Heather and Jodie each have their own encrypted file. There is no merged view: opening a tab loads only that file and shows only that graph. Duck fills only Lizzie's file. Private fills Heather's and Jodie's files. Never mix or copy one subject's data into another.
 
 | Tab | Encrypted file |
 | --- | --- |
 | Lizzie | `data.enc.json` |
 | Heather | `data-heather.enc.json` |
+| Jodie | `data-jodie.enc.json` |
 
-`data-heather.enc.json` is produced with the same encrypt tool and the same format as `data.enc.json`. Only the output filename changes.
+`data-heather.enc.json` and `data-jodie.enc.json` are produced with the same encrypt tool and the same format as `data.enc.json`. Only the output filename changes.
 
-That tool is the one `crypto.js` stays in lockstep with (`tools/encrypt.py`): AES-256-GCM, PBKDF2-HMAC-SHA256, 600000 iterations, a 16-byte salt and a 12-byte IV. The JSON file has `v`, `alg`, `kdf`, `iter`, `salt`, `iv` and `ct`. Point the tool at `research/data-heather.enc.json` instead of `research/data.enc.json`.
+That tool is the one `crypto.js` stays in lockstep with (`tools/encrypt.py`): AES-256-GCM, PBKDF2-HMAC-SHA256, 600000 iterations, a 16-byte salt and a 12-byte IV. The JSON file has `v`, `alg`, `kdf`, `iter`, `salt`, `iv` and `ct`. Point the tool at `research/data-heather.enc.json` or `research/data-jodie.enc.json` instead of `research/data.enc.json`.
 
-The passphrase is typed once per visit and kept in memory only. The last-opened tab is the URL hash, `#lizzie` or `#heather`.
+The passphrase is typed once per visit and kept in memory only. The last-opened tab is the URL hash, `#lizzie`, `#heather` or `#jodie`. Jodie's tab allows a missing file and shows "No entries yet" until its own encrypted file is published.
 
 ## Photos
 
 Any person in a map — the subject, or someone they mention — can have one photo. The page shows it only when that person already has one, at the top-left of their entry (the person profile, and the details panel when that person is selected). With no photo, that spot is blank. There is no button, no frame, no placeholder and no gallery. This site never stores a photo as a plain image file.
 
-The photo is one field on that person, `properties.photo`: a single JPEG data URL, `data:image/jpeg;base64,...`, at most about 180,000 characters. It lives only inside the tab that is open and is encrypted with the rest of that tab's file — Lizzie in `data.enc.json`, Heather in `data-heather.enc.json`. Duck writes Lizzie's file. Private writes Heather's file. A photo written into one tab is not copied to the other. The page does not add, replace or remove photos. The bot that owns the tab writes the field onto that person's record, then saves the encrypted file the same way as the rest of their data. Editing the person's other fields keeps an existing photo.
+The photo is one field on that person, `properties.photo`: a single JPEG data URL, `data:image/jpeg;base64,...`, at most about 180,000 characters. It lives only inside the tab that is open and is encrypted with the rest of that tab's file — Lizzie in `data.enc.json`, Heather in `data-heather.enc.json`, Jodie in `data-jodie.enc.json`. Duck writes Lizzie's file. Private writes Heather's and Jodie's files. A photo written into one tab is not copied to another. The page does not add, replace or remove photos. The bot that owns the tab writes the field onto that person's record, then saves the encrypted file the same way as the rest of their data. Editing the person's other fields keeps an existing photo.

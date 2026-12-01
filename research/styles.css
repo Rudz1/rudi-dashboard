@@ -45,7 +45,7 @@ button{cursor:pointer}
 #app .subject-bar{padding-top:calc(.45rem + env(safe-area-inset-top))}
 #gate .subject-bar{background:transparent;border-bottom:0;padding:.1rem 0 .15rem}
 .subject-switch{
-  display:inline-flex;gap:.2rem;padding:.16rem;
+  display:inline-flex;flex-wrap:wrap;justify-content:center;gap:.2rem;padding:.16rem;
   border:1px solid var(--line);border-radius:999px;background:rgba(4,47,51,.45);
 }
 .subject-tab{

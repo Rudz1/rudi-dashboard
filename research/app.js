@@ -51,7 +51,7 @@
   const LS_FILTERS = "people-map-chrome-filters";
   const IDLE_MS = 30 * 60 * 1000;
   const TZ = "Europe/London";
-  /* Two separate encrypted files. Never merged, never loaded together. */
+  /* Separate encrypted files per tab. Never merged, never loaded together. */
   const SUBJECTS = {
     lizzie: {
       id: "lizzie",
@@ -69,6 +69,15 @@
       remotePath: "research/data-heather.enc.json",
       draftKey: "people-map-blob-heather",
       downloadName: "data-heather.enc.json",
+      allowMissing: true,
+    },
+    jodie: {
+      id: "jodie",
+      label: "Jodie",
+      file: "data-jodie.enc.json",
+      remotePath: "research/data-jodie.enc.json",
+      draftKey: "people-map-blob-jodie",
+      downloadName: "data-jodie.enc.json",
       allowMissing: true,
     },
   };
@@ -106,7 +115,7 @@
       currentView: "graph",
     };
   }
-  const sessions = { lizzie: blankSession(), heather: blankSession() };
+  const sessions = { lizzie: blankSession(), heather: blankSession(), jodie: blankSession() };
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
@@ -127,7 +136,7 @@
     try { h = decodeURIComponent(String(location.hash || "").replace(/^#/, "")); }
     catch (e) { h = String(location.hash || "").replace(/^#/, ""); }
     h = h.trim().toLowerCase();
-    return h === "heather" ? "heather" : "lizzie";
+    return SUBJECTS[h] ? h : "lizzie";
   }
   function writeHash(id) {
     const next = "#" + id;
@@ -329,8 +338,7 @@
     $("err").textContent = "";
   }
   function lock(msg) {
-    sessions.lizzie = blankSession();
-    sessions.heather = blankSession();
+    Object.keys(SUBJECTS).forEach((key) => { sessions[key] = blankSession(); });
     graph = null;
     passphrase = null;
     githubToken = null;
@@ -467,7 +475,7 @@
 
   async function hintIfLizzieMissing(gen) {
     if (subjectId !== "lizzie" || passphrase) {
-      if (subjectId === "heather" && !passphrase && gen === loadGen) $("err").textContent = "";
+      if (SUBJECTS[subjectId] && SUBJECTS[subjectId].allowMissing && !passphrase && gen === loadGen) $("err").textContent = "";
       return;
     }
     try {
@@ -569,13 +577,13 @@
     if (!keep) {
       selectedId = null;
       heroId = null;
-      heroId = findLizzieId() || focusId(graph.entities || []);
+      heroId = defaultHeroId();
       currentView = "graph";
       searchTerm = "";
       const search = $("search");
       if (search) search.value = "";
     } else if (!heroEntityOk(heroId)) {
-      heroId = findLizzieId() || focusId(graph.entities || []);
+      heroId = defaultHeroId();
     }
     showApp();
     $("local-banner").hidden = !usingLocalDraft;
@@ -589,7 +597,7 @@
   }
 
   async function loadSubject(id) {
-    if (id !== "lizzie" && id !== "heather") id = "lizzie";
+    if (!SUBJECTS[id]) id = "lizzie";
     if (saveInFlight && id !== subjectId) {
       toast("Save is still finishing.");
       writeHash(subjectId);
@@ -626,7 +634,7 @@
 
     if (!passphrase) {
       if ($("app").classList.contains("show")) showGate("");
-      else if (id === "heather") $("err").textContent = "";
+      else if (SUBJECTS[id] && SUBJECTS[id].allowMissing) $("err").textContent = "";
       void hintIfLizzieMissing(gen);
       return;
     }
@@ -712,6 +720,11 @@
     if (exact.length) return exact[0].id;
     const starts = ranked((e) => heroNameKey(e).startsWith("lizzie"));
     return starts.length ? starts[0].id : null;
+  }
+  /* Default hero stays inside the active tab's own graph. Lizzie-name matching is Lizzie-only. */
+  function defaultHeroId() {
+    if (subjectId === "lizzie") return findLizzieId() || focusId(graph.entities || []);
+    return focusId(graph.entities || []);
   }
   function heroEntityOk(id) {
     const e = id && entityById(id);
@@ -1802,7 +1815,7 @@
     if (!graph) return;
     if (!heroEntityOk(heroId)) {
       heroId = null;
-      heroId = findLizzieId() || focusId(graph.entities || []);
+      heroId = defaultHeroId();
     }
     renderHeroSelect();
     renderFilters();
@@ -2318,7 +2331,7 @@
       usingLocalDraft = false;
       dirty = false;
       heroId = null;
-      heroId = findLizzieId() || focusId(graph.entities || []);
+      heroId = defaultHeroId();
       selectedId = null;
       $("local-banner").hidden = true;
       rememberSession();

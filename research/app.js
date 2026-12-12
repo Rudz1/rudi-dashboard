@@ -354,6 +354,7 @@
     $("panel").innerHTML = "<h2>Details</h2><p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
     $("person-profile").innerHTML = "";
     $("upcoming-list").innerHTML = "";
+    clearGraphPhoto();
     const search = $("search");
     if (search) search.value = "";
     heroSelectSilent = true;
@@ -441,6 +442,7 @@
     $("panel").innerHTML = "<h2>Details</h2><p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
     $("person-profile").innerHTML = "";
     $("upcoming-list").innerHTML = "";
+    clearGraphPhoto();
     heroSelectSilent = true;
     try {
       $("hero-select").innerHTML = "";
@@ -1112,6 +1114,7 @@
     });
     cy.on("mouseover", "edge", (ev) => ev.target.addClass("show-label"));
     cy.on("mouseout", "edge", (ev) => ev.target.removeClass("show-label"));
+    cy.on("pan zoom resize", () => { placeGraphPhoto(); });
   }
   function layoutOpts(name) {
     const box = cy ? Math.min(cy.width(), cy.height()) : 800;
@@ -1232,6 +1235,7 @@
       if (cy.zoom() < 0.85) { cy.zoom(0.85); cy.center(); }
     }
     applyGraphHighlights();
+    syncGraphPhoto();
   }
   function toggleArea(key) {
     const head = cy && cy.$id("head-" + key);
@@ -1242,6 +1246,7 @@
     const keepView = cy ? { zoom: cy.zoom(), pan: { ...cy.pan() } } : null;
     redrawGraph();
     if (keepView) { cy.zoom(keepView.zoom); cy.pan(keepView.pan); }
+    placeGraphPhoto();
   }
   function narrowViewport() {
     return window.innerWidth <= 820;
@@ -1531,7 +1536,7 @@
       <div class="sec-label">Connections</div>
       <ul class="conn-list">${conns || "<li class='empty'>No links yet.</li>"}</ul>
     `;
-    el.innerHTML = withPhotoLayout(e, body);
+    el.innerHTML = body;
     bindPanel(el);
   }
   function bindPanel(el) {
@@ -1601,6 +1606,84 @@
     const photo = entity && entity.type === "Person" ? photoBlockHtml(entity) : "";
     if (!photo) return inner;
     return `<div class="person-entry has-photo">${photo}<div class="person-entry-body">${inner}</div></div>`;
+  }
+  /* Graph only. The details panel does not repeat the photo. Other graph nodes are left as they are. */
+  function clearGraphPhoto() {
+    const slot = $("graph-photo");
+    if (!slot) return;
+    slot.hidden = true;
+    slot.removeAttribute("data-photo-for");
+    slot.style.left = "";
+    slot.style.top = "";
+    slot.style.width = "";
+    slot.replaceChildren();
+  }
+  function syncGraphPhoto() {
+    const slot = $("graph-photo");
+    if (!slot) return;
+    const entity = (currentView === "graph" && graph && selectedId) ? entityById(selectedId) : null;
+    const src = personPhotoSrc(entity);
+    if (!src) {
+      clearGraphPhoto();
+      return;
+    }
+    if (slot.getAttribute("data-photo-for") !== entity.id || !slot.querySelector("img")) {
+      slot.innerHTML = photoBlockHtml(entity);
+      slot.setAttribute("data-photo-for", entity.id);
+    }
+    slot.hidden = false;
+    placeGraphPhoto();
+  }
+  function placeGraphPhoto() {
+    const slot = $("graph-photo");
+    if (!slot || !slot.querySelector("img")) return;
+    if (!cy || (typeof cy.destroyed === "function" && cy.destroyed())) return;
+    const stage = slot.parentElement;
+    if (!stage) return;
+    const sw = stage.clientWidth;
+    const sh = stage.clientHeight;
+    if (!sw || !sh) return;
+    const narrow = narrowViewport();
+    const cap = narrow ? 104 : 220;
+    // Prefer a portrait in the upper band, but never taller than the empty space above the nodes
+    // and never most of a short graph (phones, once the details panel is open).
+    let size = Math.min(cap, Math.round(sw * (narrow ? 0.3 : 0.26)), Math.floor(sh * 0.4));
+    size = Math.max(36, size);
+    let anchorX = sw / 2;
+    let contentTop = sh;
+    try {
+      if (cy.nodes().length) {
+        const bb = cy.elements().renderedBoundingBox({ includeLabels: true });
+        if (isFinite(bb.y1)) contentTop = bb.y1;
+        const hub = cy.nodes(".g-focus");
+        if (hub.length && isFinite(hub.renderedPosition().x)) anchorX = hub.renderedPosition().x;
+      }
+    } catch (e) {
+      return;
+    }
+    const margin = narrow ? 6 : 16;
+    const room = Math.floor(contentTop - margin - 8);
+    // A short graph (the phone layout once Details is open) has no empty band.
+    // Leave the spider clear; the person page still shows the photo.
+    if (room < 48 && sh < 200) {
+      slot.hidden = true;
+      return;
+    }
+    if (room >= 48) size = Math.min(size, room);
+    else size = Math.min(size, Math.max(36, Math.floor(sh * 0.34)));
+    slot.hidden = false;
+    slot.style.width = size + "px";
+    const photoH = slot.offsetHeight || size;
+    let top = margin;
+    const band = contentTop - margin;
+    if (band > photoH + 8) {
+      const spare = band - photoH;
+      top = margin + Math.min(Math.round(spare * 0.18), narrow ? 12 : 72);
+    }
+    let left = anchorX - size / 2;
+    left = Math.max(margin, Math.min(left, sw - size - margin));
+    slot.style.left = Math.round(left) + "px";
+    slot.style.top = Math.round(top) + "px";
   }
 
   function renderPersonProfile(id) {
@@ -1765,6 +1848,7 @@
       }
     }
     renderPanel(id);
+    syncGraphPhoto();
     const empty = !id;
     if (empty !== wasEmpty) {
       updatePanelChrome();
@@ -2224,6 +2308,7 @@
       if (!cy) return;
       cy.resize();
       if (currentView === "graph" && currentLayout === "grouped") layoutGrouped();
+      placeGraphPhoto();
     });
   }
   function updatePanelChrome() {

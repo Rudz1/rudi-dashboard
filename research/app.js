@@ -98,6 +98,15 @@
       downloadName: "data-karen.enc.json",
       allowMissing: true,
     },
+    krish: {
+      id: "krish",
+      label: "Krish",
+      file: "data-krish.enc.json",
+      remotePath: "research/data-krish.enc.json",
+      draftKey: "people-map-blob-krish",
+      downloadName: "data-krish.enc.json",
+      allowMissing: true,
+    },
   };
   const LIZZIE_MISSING_MSG = "Encrypted data file is missing. Serve this folder over http and keep data.enc.json next to index.html.";
 
@@ -133,7 +142,7 @@
       currentView: "graph",
     };
   }
-  const sessions = { lizzie: blankSession(), heather: blankSession(), jodie: blankSession(), "jodie-tinder": blankSession(), karen: blankSession() };
+  const sessions = { lizzie: blankSession(), heather: blankSession(), jodie: blankSession(), "jodie-tinder": blankSession(), karen: blankSession(), krish: blankSession() };
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({

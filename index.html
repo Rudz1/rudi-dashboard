@@ -215,6 +215,34 @@ a.lock{text-decoration:none;line-height:normal;display:inline-flex;align-items:c
   .td{padding:.65rem 0}
   .cb{width:1.5rem;height:1.5rem}
 }
+#panel-social{padding:0;perspective:1400px;-webkit-perspective:1400px;transform-style:preserve-3d;overflow:visible}
+#panel-social .soc-flip{position:relative;flex:1;min-height:0;width:100%;height:100%;display:flex}
+#panel-social .soc-flip-inner{position:relative;flex:1;min-height:0;width:100%;height:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;border-radius:.7rem;transition:transform 1s cubic-bezier(.45,.05,.18,1),box-shadow 1s cubic-bezier(.45,.05,.18,1)}
+#panel-social.is-flipped .soc-flip-inner{transform:rotateY(180deg)}
+#panel-social.is-turning .soc-flip-inner{box-shadow:0 22px 48px rgba(0,0,0,.42),0 0 0 1px rgba(245,196,81,.2)}
+#panel-social .soc-face{backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:.7rem;overflow:hidden;background:var(--card)}
+#panel-social .soc-front{position:relative;display:flex;flex-direction:column;min-height:0;height:100%;padding:.55rem .7rem .6rem;transform:rotateY(0deg)}
+#panel-social .soc-front header{padding-right:1.45rem;align-items:flex-start}
+#panel-social .soc-front h2{min-width:0;flex:1}
+#panel-social .soc-front .head-r{flex:none;max-width:46%}
+#panel-social .soc-back{position:absolute;inset:0;transform:rotateY(180deg);background:#141414;cursor:pointer}
+#panel-social.is-flipped .soc-front{pointer-events:none}
+#panel-social:not(.is-flipped) .soc-back{pointer-events:none}
+#panel-social .soc-lizzie{width:100%;height:100%;object-fit:cover;object-position:center 8%;display:block;background:#1c1c1c}
+.soc-flip-btn{position:absolute;top:.38rem;right:.38rem;z-index:3;flex:none;width:1.28rem;height:1.28rem;padding:0;display:inline-flex;align-items:center;justify-content:center;background:rgba(10,67,72,.72);border:1px solid rgba(245,196,81,.28);color:var(--dim);border-radius:.38rem;cursor:pointer;opacity:.7}
+.soc-flip-btn:hover{opacity:1;border-color:var(--gold);color:var(--gold)}
+.soc-flip-btn svg{width:.86rem;height:.86rem;display:block}
+@media (min-width:1101px){
+  #panel-social{overflow:visible}
+  #panel-social .soc-front .scroll{flex:1;min-height:0}
+}
+@media (prefers-reduced-motion:reduce){
+  #panel-social .soc-flip-inner{transition:none;transform:none !important;box-shadow:none !important}
+  #panel-social .soc-face{transition:opacity .4s ease;transform:none !important}
+  #panel-social .soc-back{opacity:0}
+  #panel-social.is-flipped .soc-front{opacity:0}
+  #panel-social.is-flipped .soc-back{opacity:1}
+}
 </style>
 </head>
 <body>
@@ -340,6 +368,7 @@ function panelHead(title,meta,right){
 function setPanel(id,sig,html){
   const el=document.getElementById(id);
   if(!el) return;
+  if(id==="panel-social"){ setSocialFront(sig,html); return; }
   if(el.dataset.sig===sig) return;
   const prev=el.querySelector(".scroll");
   const top=prev?prev.scrollTop:0;
@@ -356,6 +385,7 @@ function setPanel(id,sig,html){
 function clearPanel(id){
   const el=document.getElementById(id);
   if(!el) return;
+  if(id==="panel-social") stopSocialFlip(true);
   el.innerHTML="";
   delete el.dataset.sig;
 }
@@ -556,6 +586,174 @@ function renderCal(){
   const meta=(T.Calendar&&T.Calendar.meta)||{};
   setPanel("panel-cal","cal|"+body,panelHead("Calendar",meta,`<span class="count">${ev.length?ev.length+" ahead":""}</span>`)+`<div class="scroll">${body}</div>`);
 }
+const SOC_FRONT_MS=40000, SOC_FLIP_MS=1000, SOC_VIDEO_FALLBACK_MS=15500, SOC_SCROLL_IDLE_MS=700;
+const SOC={flipped:false,turning:false,remain:SOC_FRONT_MS,tickAt:0,timer:null,videoTimer:null,hover:false,scrolling:false,scrollT:null,bound:false,armed:false};
+function socReduced(){try{return window.matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
+function socVideo(){const el=document.getElementById("panel-social"); return el?el.querySelector(".soc-lizzie"):null;}
+function socialFlipBtnHTML(){
+  return `<button type="button" class="soc-flip-btn" aria-label="Flip to Lizzie" title="Flip card"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7 7h7.5A4.5 4.5 0 0 1 19 11.5V13"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7 7 9.4 4.6M7 7l2.4 2.4"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M17 17H9.5A4.5 4.5 0 0 1 5 12.5V11"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M17 17l-2.4 2.4M17 17l-2.4-2.4"/></svg></button>`;
+}
+function socialHead(meta){
+  return panelHead("Social media updates", meta);
+}
+function ensureSocialShell(){
+  const el=document.getElementById("panel-social");
+  if(!el) return null;
+  if(el.querySelector(".soc-flip")) return el;
+  el.innerHTML=`<div class="soc-flip"><div class="soc-flip-inner"><div class="soc-face soc-front"></div><div class="soc-face soc-back" aria-hidden="true"><video class="soc-lizzie" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture><source src="assets/lizzie-christmas-outfit.mp4" type="video/mp4"></video></div></div></div>`;
+  bindSocialFlip(el);
+  bindSocialVideo(el);
+  return el;
+}
+function setSocialFront(sig,html){
+  const el=ensureSocialShell();
+  if(!el) return;
+  if(el.dataset.sig===sig) return;
+  const front=el.querySelector(".soc-front");
+  const prev=front?front.querySelector(".scroll"):null;
+  const top=prev?prev.scrollTop:0;
+  if(front) front.innerHTML=html+socialFlipBtnHTML();
+  el.dataset.sig=sig;
+  const next=front?front.querySelector(".scroll"):null;
+  if(next) next.scrollTop=top;
+  bindSocialScroll(el);
+  syncSocialFlipUi();
+}
+function bindSocialScroll(el){
+  const sc=el.querySelector(".soc-front .scroll");
+  if(!sc||sc.dataset.socScroll) return;
+  sc.dataset.socScroll="1";
+  sc.addEventListener("scroll",()=>{
+    SOC.scrolling=true;
+    pauseSocialCountdown();
+    clearTimeout(SOC.scrollT);
+    SOC.scrollT=setTimeout(()=>{SOC.scrolling=false; resumeSocialCountdown();},SOC_SCROLL_IDLE_MS);
+  },{passive:true});
+}
+function bindSocialVideo(el){
+  const vid=el.querySelector(".soc-lizzie");
+  if(!vid||vid.dataset.socVid) return;
+  vid.dataset.socVid="1";
+  vid.muted=true;
+  vid.addEventListener("ended",()=>{ if(SOC.flipped) flipSocial(false,false); });
+}
+function bindSocialFlip(el){
+  if(SOC.bound) return;
+  SOC.bound=true;
+  el.addEventListener("pointerenter",()=>{SOC.hover=true; pauseSocialCountdown();});
+  el.addEventListener("pointerleave",()=>{SOC.hover=false; resumeSocialCountdown();});
+  el.addEventListener("click",e=>{
+    const btn=e.target.closest && e.target.closest(".soc-flip-btn");
+    if(btn){e.preventDefault(); e.stopPropagation(); flipSocial(!SOC.flipped,true); return;}
+    if(SOC.flipped && e.target.closest && e.target.closest(".soc-back")){e.preventDefault(); flipSocial(false,true);}
+  });
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){
+      pauseSocialCountdown();
+      const v=socVideo();
+      if(v&&SOC.flipped) try{v.pause();}catch(e){}
+    }else{
+      const v=socVideo();
+      if(v&&SOC.flipped){ v.play().catch(()=>{}); }
+      resumeSocialCountdown();
+    }
+  });
+}
+function syncSocialFlipUi(){
+  const el=document.getElementById("panel-social");
+  if(!el) return;
+  el.classList.toggle("is-flipped",SOC.flipped);
+  const btn=el.querySelector(".soc-flip-btn");
+  if(btn){
+    btn.setAttribute("aria-label",SOC.flipped?"Flip back to Social media updates":"Flip to Lizzie");
+    btn.setAttribute("aria-pressed",SOC.flipped?"true":"false");
+  }
+  const back=el.querySelector(".soc-back");
+  if(back) back.setAttribute("aria-hidden",SOC.flipped?"false":"true");
+  const front=el.querySelector(".soc-front");
+  if(front) front.setAttribute("aria-hidden",SOC.flipped?"true":"false");
+}
+function clearSocialTimers(){
+  clearTimeout(SOC.timer); SOC.timer=null;
+  clearTimeout(SOC.videoTimer); SOC.videoTimer=null;
+}
+function pauseSocialCountdown(){
+  if(SOC.flipped||SOC.turning||!SOC.armed) return;
+  if(SOC.timer){
+    SOC.remain=Math.max(0,SOC.remain-(Date.now()-SOC.tickAt));
+    clearTimeout(SOC.timer); SOC.timer=null;
+  }
+}
+function resumeSocialCountdown(){
+  if(!SOC.armed||SOC.flipped||SOC.turning||SOC.hover||SOC.scrolling||document.hidden) return;
+  if(SOC.timer) return;
+  SOC.tickAt=Date.now();
+  SOC.timer=setTimeout(()=>{SOC.timer=null; SOC.remain=0; flipSocial(true,false);}, Math.max(0,SOC.remain));
+}
+function armSocialFlip(){
+  ensureSocialShell();
+  if(SOC.armed) return;
+  SOC.armed=true;
+  SOC.remain=SOC_FRONT_MS;
+  resumeSocialCountdown();
+}
+function stopSocialFlip(reset){
+  clearSocialTimers();
+  clearTimeout(SOC.scrollT);
+  const v=socVideo();
+  if(v){ try{v.pause(); v.currentTime=0;}catch(e){} }
+  SOC.armed=false; SOC.turning=false; SOC.hover=false; SOC.scrolling=false;
+  if(reset){ SOC.flipped=false; SOC.remain=SOC_FRONT_MS; }
+  const el=document.getElementById("panel-social");
+  if(el){ el.classList.remove("is-flipped","is-turning"); }
+}
+function playSocialVideo(){
+  const v=socVideo();
+  if(!v) return;
+  v.muted=true;
+  try{ v.pause(); if(v.currentTime) v.currentTime=0; }catch(e){}
+  clearTimeout(SOC.videoTimer);
+  SOC.videoTimer=setTimeout(()=>{ if(SOC.flipped) flipSocial(false,false); }, SOC_VIDEO_FALLBACK_MS);
+  const go=()=>{ if(SOC.flipped && v.paused) v.play().catch(()=>{}); };
+  go();
+  v.addEventListener("loadeddata",go,{once:true});
+  v.addEventListener("canplay",go,{once:true});
+}
+function resetSocialVideo(){
+  clearTimeout(SOC.videoTimer); SOC.videoTimer=null;
+  const v=socVideo();
+  if(!v) return;
+  try{ v.pause(); v.currentTime=0; }catch(e){}
+}
+function flipSocial(toBack,manual){
+  const el=ensureSocialShell();
+  if(!el||SOC.turning) return;
+  if(!!toBack===SOC.flipped) return;
+  pauseSocialCountdown();
+  SOC.turning=true;
+  el.classList.add("is-turning");
+  if(toBack){
+    SOC.flipped=true;
+    syncSocialFlipUi();
+    playSocialVideo();
+  }else{
+    SOC.flipped=false;
+    resetSocialVideo();
+    syncSocialFlipUi();
+  }
+  const wait=socReduced()?420:SOC_FLIP_MS;
+  setTimeout(()=>{
+    SOC.turning=false;
+    el.classList.remove("is-turning");
+    if(SOC.flipped){
+      const v=socVideo();
+      if(v&&v.paused) v.play().catch(()=>{});
+    }else{
+      SOC.remain=SOC_FRONT_MS;
+      resumeSocialCountdown();
+    }
+  }, wait);
+}
 function renderSocial(){
   const t=T.Socials||{items:[],meta:{}};
   const start=today0();
@@ -570,7 +768,8 @@ function renderSocial(){
     const showExtra=extra&&extra!==title;
     return `<article class="srow"><div class="st">${esc(title)}</div><div class="sd">${esc(when)}${showExtra?" · "+esc(extra):""}</div></article>`;
   }).join(""):`<div class="empty">No scheduled posts.</div>`;
-  setPanel("panel-social","soc|"+body,panelHead("Social media updates",t.meta)+`<div class="scroll">${body}</div>`);
+  setPanel("panel-social","soc|"+body,socialHead(t.meta)+`<div class="scroll">${body}</div>`);
+  armSocialFlip();
 }
 function coupleName(item){return String(item||"").replace(/\s*[-–—]\s*wedding.*$/i,"").trim();}
 function photoMoney(i){

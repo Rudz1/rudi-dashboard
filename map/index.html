@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="theme-color" content="#042f33">
+<title>Rudi · Map</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<link rel="icon" href="../assets/phoenix.png">
+<link rel="stylesheet" href="style.css?v=20261222b">
+</head>
+<body>
+<div id="map" role="application" aria-label="World map"></div>
+
+<div id="gate">
+  <div class="gate-card">
+    <p class="kicker">Rudi · Map</p>
+    <h1>WORLD MAP</h1>
+    <p class="sub">Places from your encrypted Research tabs, plotted on a 3D globe. Nothing is shown until you unlock it. All personal data stays encrypted until this page decrypts it in your browser.</p>
+    <form id="unlock-form" autocomplete="off">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase" autofocus>
+      <button type="submit" class="go" id="unlock-btn">Unlock</button>
+    </form>
+    <div class="err" id="err" role="status"></div>
+    <p class="hint">The passphrase is not stored in this page. Use the one you were given privately. Tabs that share a passphrase unlock together.</p>
+    <nav class="gate-nav" aria-label="Dashboard">
+      <a class="pill" href="../command.html">Today</a>
+      <a class="pill" href="../research/">Research</a>
+      <a class="pill" href="../">Dashboard</a>
+    </nav>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="chrome">
+    <nav class="nav-pills" aria-label="Dashboard">
+      <a class="pill" href="../command.html">Today</a>
+      <a class="pill" href="../research/">Research</a>
+      <a class="pill on" href="./" aria-current="page">Map</a>
+    </nav>
+    <label class="search">
+      <span class="sr">Search</span>
+      <input id="search" type="search" placeholder="Search person, address, place, notes…" aria-label="Search places">
+    </label>
+    <div class="chrome-actions">
+      <button type="button" class="iconish" id="btn-globe" title="World globe" aria-label="Reset to world globe">Globe</button>
+      <button type="button" class="iconish" id="btn-style" title="Map style" aria-label="Toggle map style">Liberty</button>
+      <button type="button" class="iconish" id="btn-unpinned" title="Unpinned places" aria-label="Unpinned places">
+        Unpinned <span class="badge" id="unpinned-count" hidden>0</span>
+      </button>
+      <button type="button" class="iconish gold" id="btn-add" title="Add a pin" aria-pressed="false">+ Add Pin</button>
+      <button type="button" class="iconish" id="btn-unlock-more" hidden>Unlock more tabs</button>
+      <button type="button" class="iconish" id="btn-lock">Lock</button>
+    </div>
+  </header>
+
+  <div class="chips" id="chips" role="toolbar" aria-label="Filter by person"></div>
+
+  <p class="mode-banner" id="mode-banner" hidden></p>
+
+  <aside class="drawer" id="unpinned" hidden aria-labelledby="unpinned-title">
+    <div class="drawer-head">
+      <h2 id="unpinned-title">Unpinned</h2>
+      <button type="button" class="iconish" id="btn-close-unpinned" aria-label="Close unpinned drawer">Close</button>
+    </div>
+    <p class="note">These places have no coordinates yet. Locate looks them up on OpenStreetMap, one request per second. Place on map lets you tap the exact house.</p>
+    <div class="drawer-actions">
+      <button type="button" class="iconish gold" id="btn-locate-all">Locate all</button>
+    </div>
+    <ul class="unpinned-list" id="unpinned-list"></ul>
+  </aside>
+
+  <aside class="card" id="info-card" hidden aria-labelledby="card-title">
+    <div class="card-handle" aria-hidden="true"></div>
+    <button type="button" class="card-close" id="btn-close-card" aria-label="Close location card">×</button>
+    <div id="card-body"></div>
+  </aside>
+
+  <div class="modal" id="unlock-more" hidden>
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="unlock-more-title">
+      <h2 id="unlock-more-title">Unlock more tabs</h2>
+      <p class="note" id="unlock-more-note">Some Research tabs use a different passphrase. Unlocking them does not lock the tabs already open.</p>
+      <form id="unlock-more-form" autocomplete="off">
+        <label class="field">
+          <span>Passphrase</span>
+          <input id="pw-more" type="password" autocomplete="off" placeholder="Passphrase for remaining tabs">
+        </label>
+        <div class="err" id="err-more" role="status"></div>
+        <div class="actions">
+          <button type="submit" class="iconish gold" id="unlock-more-btn">Unlock</button>
+          <button type="button" class="iconish" id="unlock-more-close">Close</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="add-modal" hidden>
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="add-title">
+      <h2 id="add-title">Add a private pin</h2>
+      <p class="note">Saved only on this device. Nothing is written back to Research.</p>
+      <form id="add-form" autocomplete="off">
+        <label class="field"><span>Title</span><input id="add-title-input" type="text" required maxlength="120" placeholder="House, café, meeting place"></label>
+        <label class="field"><span>Person</span><select id="add-person"></select></label>
+        <label class="field"><span>Note</span><textarea id="add-note" maxlength="800" placeholder="Optional private note"></textarea></label>
+        <div class="actions">
+          <button type="submit" class="iconish gold">Save pin</button>
+          <button type="button" class="iconish" id="add-cancel">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<script src="../research/crypto.js?v=20261113c"></script>
+<script src="app.js?v=20261222b"></script>
+</body>
+</html>

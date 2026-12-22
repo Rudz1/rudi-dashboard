@@ -136,6 +136,7 @@ h2 {
   background: rgba(255,255,255,0.04);
   color: var(--text-muted);
 }
+a.pill { text-decoration: none; }
 
 .card {
   background: var(--bg-card);

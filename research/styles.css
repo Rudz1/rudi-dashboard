@@ -118,10 +118,16 @@ a.textbtn{text-decoration:none;display:inline-flex;align-items:center}
 #cy{flex:1;min-height:0;width:100%;background:
   radial-gradient(ellipse 50% 40% at 50% 30%, rgba(92,225,197,.05), transparent 70%),
   var(--bg)}
-/* Selected person's photo, in the empty band above the hub. Hidden when they have none. */
+/* Selected person's photo, in the empty band above the hub. Hidden when they have none.
+   Tucks away while the graph is panned or zoomed so it does not cover the map. */
 .graph-photo{
   position:absolute;z-index:4;margin:0;pointer-events:none;
   width:clamp(6.75rem, 28%, 16.5rem);
+  opacity:1;
+}
+.graph-photo.is-tucked{
+  opacity:0;
+  visibility:hidden;
 }
 .graph-photo .photo-slot{width:100%}
 .graph-photo .photo-img{
@@ -232,7 +238,7 @@ a.textbtn{text-decoration:none;display:inline-flex;align-items:center}
 .key-facts li{margin:.18rem 0}
 .key-notes{margin:.2rem 0 .6rem}
 .key-notes summary{cursor:pointer;color:var(--dim);font-size:.85rem}
-.person-entry-body{min-width:0}
+.person-entry-body{min-width:0;width:100%}
 .photo-slot{min-width:0}
 .photo-img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:.75rem}
 @media (max-width:820px){
@@ -241,7 +247,9 @@ a.textbtn{text-decoration:none;display:inline-flex;align-items:center}
 @media (prefers-reduced-motion:no-preference){
   .textbtn,a.textbtn,.subject-tab,.nav button{transition:transform 180ms cubic-bezier(.34,1.45,.64,1)}
   .textbtn:active,a.textbtn:active,.subject-tab:active,.nav button:active{transform:scale(.95);transition-duration:80ms;transition-timing-function:ease-out}
+  .graph-photo{transition:opacity 160ms ease, visibility 160ms ease}
 }
 @media (prefers-reduced-motion:reduce){
   .textbtn,a.textbtn,.subject-tab,.nav button{transition:none !important}
+  .graph-photo{transition:none !important}
 }

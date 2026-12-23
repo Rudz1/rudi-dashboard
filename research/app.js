@@ -120,6 +120,11 @@
   let cy = null;
   let currentView = "graph";
   let selectedId = null;
+  /* Graph photo is view-only. It stays on the starting map, then tucks away while panning or zooming. */
+  let graphPhotoAway = false;
+  let graphPhotoHome = null;
+  let graphPhotoHold = null;
+  let graphPhotoMute = 0;
   let typeFilter = new Set(TYPE_ORDER);
   let dirty = false;
   let usingLocalDraft = false;
@@ -1141,7 +1146,7 @@
     });
     cy.on("mouseover", "edge", (ev) => ev.target.addClass("show-label"));
     cy.on("mouseout", "edge", (ev) => ev.target.removeClass("show-label"));
-    cy.on("pan zoom resize", () => { placeGraphPhoto(); });
+    cy.on("pan zoom resize", () => { onGraphViewportChange(); });
   }
   function layoutOpts(name) {
     const box = cy ? Math.min(cy.width(), cy.height()) : 800;
@@ -1249,20 +1254,26 @@
     if (layoutName) currentLayout = layoutName;
     const name = currentLayout;
     document.querySelectorAll("#filters [data-layout]").forEach((b) => b.classList.toggle("on", b.dataset.layout === name));
-    cy.elements().remove();
-    cy.add(graphElements(name === "grouped"));
-    if (name === "grouped") {
-      layoutGrouped();
-    } else if (name === "concentric") {
-      layoutMap();
-    } else {
-      cy.layout(layoutOpts(name)).run();
-      separateNameLabels();
-      cy.fit(undefined, Math.min(cy.width(), cy.height()) < 520 ? 28 : 56);
-      if (cy.zoom() < 0.85) { cy.zoom(0.85); cy.center(); }
+    muteGraphPhotoViewport();
+    try {
+      cy.elements().remove();
+      cy.add(graphElements(name === "grouped"));
+      if (name === "grouped") {
+        layoutGrouped();
+      } else if (name === "concentric") {
+        layoutMap();
+      } else {
+        cy.layout(layoutOpts(name)).run();
+        separateNameLabels();
+        cy.fit(undefined, Math.min(cy.width(), cy.height()) < 520 ? 28 : 56);
+        if (cy.zoom() < 0.85) { cy.zoom(0.85); cy.center(); }
+      }
+      applyGraphHighlights();
+      rememberGraphPhotoHome();
+      revealGraphPhoto();
+    } finally {
+      unmuteGraphPhotoViewport();
     }
-    applyGraphHighlights();
-    syncGraphPhoto();
   }
   function toggleArea(key) {
     const head = cy && cy.$id("head-" + key);
@@ -1271,9 +1282,15 @@
     if (isFolded) collapsedAreas.delete(key);
     else collapsedAreas.add(key);
     const keepView = cy ? { zoom: cy.zoom(), pan: { ...cy.pan() } } : null;
-    redrawGraph();
-    if (keepView) { cy.zoom(keepView.zoom); cy.pan(keepView.pan); }
-    placeGraphPhoto();
+    muteGraphPhotoViewport();
+    try {
+      redrawGraph();
+      if (keepView) { cy.zoom(keepView.zoom); cy.pan(keepView.pan); }
+      rememberGraphPhotoHold();
+      syncGraphPhotoVisibility();
+    } finally {
+      unmuteGraphPhotoViewport();
+    }
   }
   function narrowViewport() {
     return window.innerWidth <= 820;
@@ -1641,15 +1658,70 @@
     return `<div class="person-entry has-photo"><div class="person-photo-row">${photo}</div><div class="person-entry-body">${inner}</div></div>`;
   }
   /* Graph only. The details panel does not repeat the photo. Other graph nodes are left as they are. */
+  function snapshotGraphViewport() {
+    if (!cy || (typeof cy.destroyed === "function" && cy.destroyed())) return null;
+    const pan = cy.pan();
+    return { zoom: cy.zoom(), pan: { x: pan.x, y: pan.y } };
+  }
+  function graphViewportNear(saved) {
+    if (!saved || !cy || (typeof cy.destroyed === "function" && cy.destroyed())) return false;
+    const pan = cy.pan();
+    const zoom = cy.zoom();
+    const zoomDelta = Math.abs(zoom - saved.zoom) / Math.max(saved.zoom, 0.001);
+    return zoomDelta <= 0.025 && Math.abs(pan.x - saved.pan.x) <= 10 && Math.abs(pan.y - saved.pan.y) <= 10;
+  }
+  function muteGraphPhotoViewport() {
+    graphPhotoMute += 1;
+  }
+  function unmuteGraphPhotoViewport() {
+    graphPhotoMute = Math.max(0, graphPhotoMute - 1);
+  }
+  function rememberGraphPhotoHome() {
+    graphPhotoHome = snapshotGraphViewport();
+    graphPhotoHold = graphPhotoHome;
+  }
+  function rememberGraphPhotoHold() {
+    graphPhotoHold = snapshotGraphViewport();
+  }
+  function setGraphPhotoAway(away) {
+    const slot = $("graph-photo");
+    graphPhotoAway = !!away;
+    if (!slot) return;
+    slot.classList.toggle("is-tucked", graphPhotoAway);
+    if (slot.querySelector("img")) slot.setAttribute("aria-hidden", graphPhotoAway ? "true" : "false");
+  }
+  function revealGraphPhoto() {
+    setGraphPhotoAway(false);
+    rememberGraphPhotoHold();
+    syncGraphPhoto();
+  }
+  function syncGraphPhotoVisibility() {
+    if (graphViewportNear(graphPhotoHome) || graphViewportNear(graphPhotoHold)) {
+      setGraphPhotoAway(false);
+      placeGraphPhoto();
+      return;
+    }
+    setGraphPhotoAway(true);
+  }
+  function onGraphViewportChange() {
+    if (graphPhotoMute) {
+      placeGraphPhoto();
+      return;
+    }
+    syncGraphPhotoVisibility();
+  }
   function clearGraphPhoto() {
     const slot = $("graph-photo");
     if (!slot) return;
     slot.hidden = true;
+    slot.classList.remove("is-tucked");
     slot.removeAttribute("data-photo-for");
+    slot.removeAttribute("aria-hidden");
     slot.style.left = "";
     slot.style.top = "";
     slot.style.width = "";
     slot.replaceChildren();
+    graphPhotoAway = false;
   }
   function syncGraphPhoto() {
     const slot = $("graph-photo");
@@ -1665,11 +1737,14 @@
       slot.setAttribute("data-photo-for", entity.id);
     }
     slot.hidden = false;
-    placeGraphPhoto();
+    slot.classList.toggle("is-tucked", graphPhotoAway);
+    slot.setAttribute("aria-hidden", graphPhotoAway ? "true" : "false");
+    if (!graphPhotoAway) placeGraphPhoto();
   }
   function placeGraphPhoto() {
     const slot = $("graph-photo");
     if (!slot || !slot.querySelector("img")) return;
+    if (graphPhotoAway) return;
     if (!cy || (typeof cy.destroyed === "function" && cy.destroyed())) return;
     const stage = slot.parentElement;
     if (!stage) return;
@@ -1884,11 +1959,20 @@
         const zFit = Math.min((cy.width() - 2 * m) / Math.max(bb.w, 1), (cy.height() - 2 * m) / Math.max(bb.h, 1));
         const z = Math.max(0.55, Math.min(cy.zoom(), zFit));
         const target = z >= zFit - 1e-6 ? { x: bb.x1 + bb.w / 2, y: bb.y1 + bb.h / 2 } : n.position();
-        cy.animate({ zoom: z, pan: { x: cy.width() / 2 - target.x * z, y: cy.height() / 2 - target.y * z }, duration: 220 });
+        muteGraphPhotoViewport();
+        cy.animate({
+          zoom: z,
+          pan: { x: cy.width() / 2 - target.x * z, y: cy.height() / 2 - target.y * z },
+          duration: 220,
+          complete: () => {
+            unmuteGraphPhotoViewport();
+            revealGraphPhoto();
+          },
+        });
       }
     }
     renderPanel(id);
-    syncGraphPhoto();
+    revealGraphPhoto();
     const empty = !id;
     if (empty !== wasEmpty) {
       updatePanelChrome();
@@ -2346,9 +2430,15 @@
     cy.resize();
     requestAnimationFrame(() => {
       if (!cy) return;
-      cy.resize();
-      if (currentView === "graph" && currentLayout === "grouped") layoutGrouped();
-      placeGraphPhoto();
+      muteGraphPhotoViewport();
+      try {
+        cy.resize();
+        if (currentView === "graph" && currentLayout === "grouped") layoutGrouped();
+        rememberGraphPhotoHome();
+        revealGraphPhoto();
+      } finally {
+        unmuteGraphPhotoViewport();
+      }
     });
   }
   function updatePanelChrome() {

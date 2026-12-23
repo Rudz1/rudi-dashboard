@@ -229,18 +229,20 @@ a.textbtn{text-decoration:none;display:inline-flex;align-items:center}
 .modal .note.ok{color:var(--ok)}
 .textbtn.on-save{border-color:rgba(123,224,176,.45);color:var(--ok)}
 
-/* One photo per person. Shown only when that person already has one.
-   The photo sits above the profile cards so Key facts keeps the full page width. */
-.person-entry.has-photo{
-  display:flex;flex-direction:column;align-items:flex-start;gap:.75rem;
-}
-.person-entry.has-photo .photo-slot{width:8.5rem;flex:none}
+/* One photo per person. Shown only when that person already has one. Photo on its own row above the profile. */
+.person-entry.has-photo{display:block}
+.person-photo-row{margin:0 0 .8rem}
+.person-photo-row .photo-slot{width:8.5rem}
+.key-facts{margin:.55rem 0 .7rem;padding-left:1.15rem;line-height:1.5}
+@media (min-width:1100px){.grid-2 > .key-facts-blk{grid-column:span 2}}
+.key-facts li{margin:.18rem 0}
+.key-notes{margin:.2rem 0 .6rem}
+.key-notes summary{cursor:pointer;color:var(--dim);font-size:.85rem}
 .person-entry-body{min-width:0;width:100%}
 .photo-slot{min-width:0}
 .photo-img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:.75rem}
 @media (max-width:820px){
-  .person-entry.has-photo{gap:.55rem}
-  .person-entry.has-photo .photo-slot{width:6.25rem}
+  .person-photo-row .photo-slot{width:6.25rem}
 }
 @media (prefers-reduced-motion:no-preference){
   .textbtn,a.textbtn,.subject-tab,.nav button{transition:transform 180ms cubic-bezier(.34,1.45,.64,1)}

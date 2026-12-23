@@ -1524,7 +1524,12 @@
     const ti = typeInfo(e.type);
     const props = e.properties || {};
     const kv = Object.keys(props).filter((k) => props[k] !== "" && props[k] != null && !isPhotoProp(k, props[k]))
-      .map((k) => `<div class="kv"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v">${esc(props[k])}</div></div>`)
+      .map((k) => {
+        if (k === "key_facts" && Array.isArray(props[k])) {
+          return `<div class="kv"><div class="k">key facts</div><div class="v"><ul class="key-facts">${props[k].map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div></div>`;
+        }
+        return `<div class="kv"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v">${esc(props[k])}</div></div>`;
+      })
       .join("");
     const conns = neighbours(id).map(({ entity, link }) => {
       const label = link.label || "related to";
@@ -1632,7 +1637,8 @@
   function withPhotoLayout(entity, inner) {
     const photo = entity && entity.type === "Person" ? photoBlockHtml(entity) : "";
     if (!photo) return inner;
-    return `<div class="person-entry has-photo">${photo}<div class="person-entry-body">${inner}</div></div>`;
+    // Photo sits on its own, above the profile, so it never squeezes the Key facts area.
+    return `<div class="person-entry has-photo"><div class="person-photo-row">${photo}</div><div class="person-entry-body">${inner}</div></div>`;
   }
   /* Graph only. The details panel does not repeat the photo. Other graph nodes are left as they are. */
   function clearGraphPhoto() {
@@ -1753,11 +1759,18 @@
 
     const profile = `
       <div class="grid-2">
-        <div class="blk">
+        <div class="blk key-facts-blk">
           <h3>Key facts</h3>
           <div class="name">${esc(displayName(e))}</div>
-          <div class="meta">${esc(typeInfo(e.type).label)}${e.notes ? " · " + esc(e.notes) : ""}</div>
-          ${factHtml || "<p class='empty'>No facts yet.</p>"}
+          ${(() => {
+            const kf = (e.properties || {}).key_facts;
+            if (Array.isArray(kf) && kf.length) {
+              const bullets = `<ul class="key-facts">${kf.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>`;
+              const older = (e.notes ? `<div class="meta">${esc(e.notes)}</div>` : "") + factHtml;
+              return bullets + (older ? `<details class="key-notes"><summary>Full notes</summary>${older}</details>` : "");
+            }
+            return `<div class="meta">${esc(typeInfo(e.type).label)}${e.notes ? " · " + esc(e.notes) : ""}</div>${factHtml || "<p class='empty'>No facts yet.</p>"}`;
+          })()}
           <div class="actions">
             <button type="button" class="textbtn gold" data-edit="${esc(e.id)}">Edit person</button>
             <button type="button" class="textbtn gold" data-add-link="${esc(e.id)}">Add link</button>

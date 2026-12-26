@@ -156,7 +156,7 @@ a.textbtn{text-decoration:none;display:inline-flex;align-items:center}
 .panel h2{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:800;margin:0 0 .5rem}
 .node-card{
   position:absolute;z-index:5;margin:0;max-width:min(18.5rem,calc(100% - 1.2rem));
-  max-height:min(42vh,16.5rem);overflow:auto;pointer-events:auto;
+  max-height:min(42vh,16.5rem);overflow:auto;pointer-events:none;
   background:rgba(10,67,72,.96);border:1px solid rgba(245,196,81,.55);border-radius:.75rem;
   padding:.62rem .72rem .7rem;box-shadow:0 14px 34px rgba(0,0,0,.38);
   color:var(--text);

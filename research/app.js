@@ -1996,13 +1996,16 @@
     const sh = stage.clientHeight;
     const cw = card.offsetWidth || 240;
     const ch = card.offsetHeight || 120;
-    const gap = 14;
-    let left = rp.x + gap;
-    let top = rp.y - 10;
-    if (left + cw > sw - 8) left = rp.x - cw - gap;
+    const gap = 16;
+    const timeline = n.hasClass("g-tl");
+    let left = timeline ? rp.x - cw - gap : rp.x + gap;
+    let top = rp.y + 18;
+    if (left < 8) left = rp.x + gap;
+    if (left + cw > sw - 8) left = Math.max(8, rp.x - cw - gap);
     if (left < 8) left = 8;
-    if (top + ch > sh - 8) top = sh - ch - 8;
+    if (top + ch > sh - 8) top = rp.y - ch - 12;
     if (top < 8) top = 8;
+    if (top + ch > sh - 8) top = Math.max(8, sh - ch - 8);
     card.style.left = Math.round(left) + "px";
     card.style.top = Math.round(top) + "px";
   }
@@ -2013,6 +2016,8 @@
     showNodeCard(id);
     revealGraphPhoto();
     updatePanelChrome();
+    resizeGraphKeepView();
+    requestAnimationFrame(resizeGraphKeepView);
     bumpIdle();
   }
 
@@ -2476,7 +2481,10 @@
     });
   }
   function panelCollapsed() {
-    return localStorage.getItem(LS_PANEL) === "0";
+    const stored = localStorage.getItem(LS_PANEL);
+    if (stored === "0") return true;
+    if (stored === "1") return false;
+    return narrowViewport();
   }
   function applyPanelCollapsed() {
     const ws = $("workspace");

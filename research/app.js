@@ -16,9 +16,12 @@
     Organisation: { label: "Organisation", color: "#f08cf0", prefix: "O" },
   };
   const TYPE_ORDER = Object.keys(TYPES);
+  /* Conversation, Topic and Fact stay in the unlocked graph for search and editing,
+     but they are not drawn on the canvas. Some maps have thousands of them. */
+  const GRAPH_HIDDEN_TYPES = new Set(["Conversation", "Topic", "Fact"]);
   /* Labelled areas for the Grouped layout. An entity lands in the area for its type,
      unless properties.group names another area (People, Likes, Dislikes, Key events,
-     Events, Pets, Places, Organisations, Notes). */
+     Events, Pets, Places, Organisations). */
   const AREAS = [
     { key: "people", label: "People", types: ["Person"], color: "#ff8fa3" },
     { key: "likes", label: "Likes", types: ["Like"], color: "#5eead4" },
@@ -28,7 +31,6 @@
     { key: "pets", label: "Pets", types: ["Pet"], color: "#ffa94d" },
     { key: "places", label: "Places", types: ["Place"], color: "#6cc7ff" },
     { key: "orgs", label: "Organisations", types: ["Organisation"], color: "#f08cf0" },
-    { key: "notes", label: "Notes & topics", types: ["Conversation", "Topic", "Fact"], color: "#b9a4ff" },
     { key: "other", label: "Other", types: [], color: "#b5c7d3" },
   ];
   const AREA_ALIASES = {
@@ -36,12 +38,12 @@
     dislikes: "dislikes", dislike: "dislikes", "key events": "keyevents", "key event": "keyevents", keyevents: "keyevents",
     events: "events", event: "events", pets: "pets", pet: "pets", places: "places", place: "places",
     organisations: "orgs", organisation: "orgs", organizations: "orgs", orgs: "orgs",
-    notes: "notes", "notes & topics": "notes", topics: "notes", facts: "notes", other: "other",
+    other: "other",
   };
   const currentLayout = "grouped";
   const collapsedAreas = new Set();
   const touchedAreas = new Set(); // areas Rudi has folded/unfolded himself
-  const AUTO_FOLD = { notes: 12 }; // big Notes & topics area starts folded until tapped open
+  const AUTO_FOLD = {};
   const LINK_SUGGESTIONS = [
     "mum of", "dad of", "sister of", "brother of", "sibling of", "partner of",
     "friend of", "family of", "lives at", "owns", "loves", "likes",
@@ -721,6 +723,9 @@
   }
 
   /* ---------- graph view ---------- */
+  function hiddenFromGraph(e) {
+    return !!(e && GRAPH_HIDDEN_TYPES.has(e.type));
+  }
   function areaFor(e) {
     const g = String((e.properties && e.properties.group) || "").trim().toLowerCase();
     if (g && AREA_ALIASES[g]) return AREA_ALIASES[g];
@@ -796,6 +801,7 @@
     let visible = new Set(
       (graph.entities || [])
         .filter((e) => {
+          if (hiddenFromGraph(e)) return false;
           if (hood && !hood.has(e.id)) return false;
           if (heroId && e.id === heroId) return true;
           return typeFilter.has(e.type) && matchesSearch(e);
@@ -834,7 +840,7 @@
     return { nodes, edges };
   }
   function groupedElements(visibleIn) {
-    const visEnts = (graph.entities || []).filter((e) => visibleIn.has(e.id));
+    const visEnts = (graph.entities || []).filter((e) => visibleIn.has(e.id) && !hiddenFromGraph(e));
     const focus = focusId(visEnts);
     const nodes = [];
     const counts = {};
@@ -1367,7 +1373,7 @@
       const focus = cy.nodes(".g-focus");
       const has = (k) => !!boxes[k];
       const left = ["likes", "dislikes", "pets"].filter(has);
-      const right = ["keyevents", "events", "notes"].filter(has);
+      const right = ["keyevents", "events"].filter(has);
       const top = ["people"].filter(has);
       const bottom = ["places", "orgs", "other"].filter(has);
       const centreW = Math.max(160, ...top.concat(bottom).map((k) => boxes[k].w));
@@ -1501,10 +1507,6 @@
     });
     items.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
     return items;
-  }
-  function topicsFor(personId) {
-    return neighbours(personId, "Topic").map(({ entity }) => entity)
-      .concat((graph.entities || []).filter((e) => e.type === "Topic" && e.properties && e.properties.related_person_id === personId));
   }
   function uniqueEntities(arr) {
     const seen = new Set();
@@ -1804,9 +1806,6 @@
     }
     selectedId = e.id;
     const facts = factsFor(e.id);
-    const topics = uniqueEntities(topicsFor(e.id));
-    const toRaise = topics.filter((t) => String((t.properties || {}).status || "to raise").toLowerCase() !== "raised");
-    const raised = topics.filter((t) => String((t.properties || {}).status || "").toLowerCase() === "raised");
     const tl = timelineFor(e.id);
     const peopleLinks = neighbours(e.id, "Person");
     const pets = neighbours(e.id, "Pet");
@@ -1817,14 +1816,6 @@
 
     const factHtml = facts.props.map((f) => `<div class="kv"><div class="k">${esc(f.properties.category.replace(/_/g, " "))}</div><div class="v">${esc(f.display)}</div></div>`).join("") +
       facts.linked.map((f) => `<div class="kv"><div class="k">${esc((f.properties && f.properties.category) || "fact")}</div><div class="v">${esc(displayName(f))}</div></div>`).join("");
-
-    const askHtml = (list) => list.map((t) => `
-      <li>
-        <button type="button" data-open="${esc(t.id)}">
-          <strong>${esc(displayName(t))}</strong>
-          <small style="display:block;color:var(--dim)">${esc((t.properties || {}).status || "to raise")}${t.notes ? " · " + esc(t.notes) : ""}</small>
-        </button>
-      </li>`).join("") || "<li class='empty'>Nothing listed yet.</li>";
 
     const chips = (arr) => arr.map(({ entity, link }) =>
       `<button type="button" class="person-chip${linkStatus(link) === "research" ? " research" : ""}" data-open="${esc(entity.id)}">${esc(displayName(entity))}<small style="display:block;color:var(--dim)">${linkStatus(link) === "research" ? "Research · " : ""}${esc(link.label || "")}</small></button>`
@@ -1848,11 +1839,6 @@
             <button type="button" class="textbtn gold" data-edit="${esc(e.id)}">Edit person</button>
             <button type="button" class="textbtn gold" data-add-link="${esc(e.id)}">Add link</button>
           </div>
-        </div>
-        <div class="blk pink">
-          <h3>Conversations to have / things to ask next time</h3>
-          <ul class="ask-list">${askHtml(toRaise)}</ul>
-          ${raised.length ? `<div class="sec-label">Already raised</div><ul class="ask-list">${askHtml(raised)}</ul>` : ""}
         </div>
         <div class="blk mint">
           <h3>Timeline</h3>

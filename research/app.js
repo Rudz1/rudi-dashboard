@@ -114,6 +114,8 @@
 
   let publishedBlob = null;
   let passphrase = null;
+  const tabPassphrases = {};
+  const knownPassphrases = [];
   let subjectId = "lizzie";
   let loadGen = 0;
   let saveInFlight = false;
@@ -177,9 +179,58 @@
     if (String(location.hash || "").toLowerCase() === next) return;
     location.hash = id;
   }
+  function clearHash() {
+    if (!location.hash) return;
+    history.replaceState(null, "", location.pathname + location.search);
+  }
   function decryptFailMessage(id) {
     const label = (SUBJECTS[id] || SUBJECTS.lizzie).label;
     return "Could not decrypt " + label + "'s research. Check the passphrase.";
+  }
+  function gateFailMessage() {
+    return "Could not unlock. Check the passphrase.";
+  }
+  function rememberPassphrase(id, pw) {
+    const cleaned = String(pw || "").trim();
+    if (!cleaned) return;
+    passphrase = cleaned;
+    if (id && SUBJECTS[id]) tabPassphrases[id] = cleaned;
+    if (knownPassphrases.indexOf(cleaned) === -1) knownPassphrases.push(cleaned);
+  }
+  function forgetPassphrases() {
+    passphrase = null;
+    knownPassphrases.length = 0;
+    Object.keys(tabPassphrases).forEach((key) => { delete tabPassphrases[key]; });
+  }
+  function candidatePassphrases(id, typed) {
+    const out = [];
+    const add = (pw) => {
+      const cleaned = String(pw || "").trim();
+      if (cleaned && out.indexOf(cleaned) === -1) out.push(cleaned);
+    };
+    add(typed);
+    add(tabPassphrases[id]);
+    add(passphrase);
+    knownPassphrases.forEach(add);
+    return out;
+  }
+  function renderSubjectTabs() {
+    const host = $("subject-switch");
+    if (!host) return;
+    if (!host.dataset.ready) {
+      host.innerHTML = Object.keys(SUBJECTS).map((id) => {
+        const label = SUBJECTS[id].label;
+        return '<button type="button" class="subject-tab" role="tab" data-subject="' + esc(id) + '" aria-selected="false">' + esc(label) + "</button>";
+      }).join("");
+      host.dataset.ready = "1";
+    }
+    syncSubjectTabs();
+  }
+  function clearSubjectTabs() {
+    const host = $("subject-switch");
+    if (!host) return;
+    host.innerHTML = "";
+    delete host.dataset.ready;
   }
   function pinRemotePath(id) {
     const subject = SUBJECTS[id] || SUBJECTS.lizzie;
@@ -238,7 +289,7 @@
   function bumpIdle() {
     if (!passphrase) return;
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => lock("Locked after 30 minutes without use."), IDLE_MS);
+    idleTimer = setTimeout(() => lock(""), IDLE_MS);
   }
   let toastTimer = null;
   function toast(msg, ms) {
@@ -348,7 +399,18 @@
     $("app").style.visibility = "visible";
     $("app").classList.add("show");
     $("pw").value = "";
+    renderSubjectTabs();
     applyChrome();
+  }
+  function hideTabUnlock() {
+    const form = $("tab-unlock-form");
+    if (form) form.hidden = true;
+    const tabErr = $("tab-err");
+    if (tabErr) tabErr.textContent = "";
+    const tabPw = $("tab-pw");
+    if (tabPw) tabPw.value = "";
+    const tabBtn = $("tab-unlock-btn");
+    if (tabBtn) tabBtn.disabled = false;
   }
   function hideNote() {
     $("app").classList.remove("note-on");
@@ -357,14 +419,26 @@
     note.hidden = true;
     note.classList.remove("error");
     $("subject-note-text").textContent = "";
+    hideTabUnlock();
   }
   function showNote(kind, text) {
     showShell();
     $("app").classList.add("note-on");
     const note = $("subject-note");
     note.hidden = false;
-    note.classList.toggle("error", kind === "error");
-    $("subject-note-text").textContent = text;
+    note.classList.toggle("error", kind === "error" || kind === "unlock");
+    $("subject-note-text").textContent = text || "";
+    const form = $("tab-unlock-form");
+    if (!form) return;
+    if (kind === "unlock") {
+      form.hidden = false;
+      $("tab-err").textContent = text || "";
+      $("subject-note-text").textContent = "";
+      $("tab-pw").value = "";
+      $("tab-pw").focus();
+    } else {
+      hideTabUnlock();
+    }
   }
   function showApp() {
     hideNote();
@@ -374,7 +448,7 @@
   function lock(msg) {
     Object.keys(SUBJECTS).forEach((key) => { sessions[key] = blankSession(); });
     graph = null;
-    passphrase = null;
+    forgetPassphrases();
     githubToken = null;
     selectedId = null;
     heroId = null;
@@ -407,7 +481,9 @@
     $("workspace").classList.remove("no-panel");
     applyPanelCollapsed();
     clearTimeout(idleTimer);
-    showGate(msg || "Locked.");
+    clearSubjectTabs();
+    clearHash();
+    showGate(msg || "");
   }
 
   async function tryDecrypt(blob, pw) {
@@ -511,22 +587,6 @@
     if (search) search.value = searchTerm;
   }
 
-  async function hintIfLizzieMissing(gen) {
-    if (subjectId !== "lizzie" || passphrase) {
-      if (SUBJECTS[subjectId] && SUBJECTS[subjectId].allowMissing && !passphrase && gen === loadGen) $("err").textContent = "";
-      return;
-    }
-    try {
-      const res = await fetch(SUBJECTS.lizzie.file + "?t=" + Date.now(), { cache: "no-store" });
-      if (gen !== loadGen || subjectId !== "lizzie" || passphrase) return;
-      if (!res.ok) $("err").textContent = LIZZIE_MISSING_MSG;
-      else if ($("err").textContent === LIZZIE_MISSING_MSG) $("err").textContent = "";
-    } catch (e) {
-      if (gen !== loadGen || subjectId !== "lizzie" || passphrase) return;
-      $("err").textContent = LIZZIE_MISSING_MSG;
-    }
-  }
-
   /* Load and decrypt only `id`'s file. The other subject's graph is never read here. */
   async function readSubject(id, pw) {
     const subject = pinRemotePath(id);
@@ -605,6 +665,48 @@
     return { kind: "ok", graph: published, publishedBlob: fileBlob, usingLocalDraft: false };
   }
 
+  async function readSubjectWithKnown(id, typed) {
+    const candidates = candidatePassphrases(id, typed);
+    let lastError = { kind: "error", message: decryptFailMessage(id) };
+    for (let i = 0; i < candidates.length; i++) {
+      const pw = candidates[i];
+      const result = await readSubject(id, pw);
+      if (result.kind === "ok" || result.kind === "empty") {
+        rememberPassphrase(id, pw);
+        return result;
+      }
+      lastError = result;
+      if (result.kind === "error" && result.message === LIZZIE_MISSING_MSG) return result;
+    }
+    return lastError;
+  }
+
+  async function unlockDefaultTab(pw) {
+    const cleaned = String(pw || "").trim();
+    if (!cleaned) return { kind: "error", message: gateFailMessage() };
+    rememberPassphrase(subjectId, cleaned);
+    const order = [subjectId].concat(Object.keys(SUBJECTS).filter((id) => id !== subjectId));
+    let lastError = { kind: "error", message: gateFailMessage() };
+    for (let i = 0; i < order.length; i++) {
+      const id = order[i];
+      const result = await readSubject(id, cleaned);
+      if (result.kind === "ok" || result.kind === "empty") {
+        if (id !== subjectId) {
+          if (sessions[subjectId] && sessions[subjectId].loaded) rememberSession();
+          subjectId = id;
+        }
+        rememberPassphrase(id, cleaned);
+        return result;
+      }
+      lastError = result;
+      if (result.kind === "error" && result.message === LIZZIE_MISSING_MSG && id === "lizzie" && subjectId === "lizzie") {
+        return result;
+      }
+    }
+    forgetPassphrases();
+    return { kind: "error", message: lastError && lastError.message === LIZZIE_MISSING_MSG ? LIZZIE_MISSING_MSG : gateFailMessage() };
+  }
+
   function applyUnlockedGraph(next, isLocal, opts) {
     const keep = !!(opts && opts.keepIds);
     graph = next || { entities: [], links: [] };
@@ -624,6 +726,7 @@
       heroId = defaultHeroId();
     }
     showApp();
+    writeHash(subjectId);
     $("local-banner").hidden = !usingLocalDraft;
     const isExample = /EXAMPLE/i.test(graph.title || "") || /EXAMPLE/i.test(graph.disclaimer || "");
     $("example-banner").style.display = isExample ? "block" : "none";
@@ -642,27 +745,26 @@
       return;
     }
     const gen = ++loadGen;
-    if (gateIsOpen()) {
-      const typed = ($("pw").value || "").trim();
-      if (typed) passphrase = typed;
-    }
     if (id !== subjectId) {
       if (sessions[subjectId] && sessions[subjectId].loaded) rememberSession();
       subjectId = id;
     }
-    syncSubjectTabs();
-    writeHash(id);
+    if (!gateIsOpen()) {
+      syncSubjectTabs();
+      writeHash(id);
+    }
     pinRemotePath(id);
 
     const cached = sessions[id];
-    if (passphrase && cached && cached.loaded && cached.graph) {
+    if ((passphrase || tabPassphrases[id]) && cached && cached.loaded && cached.graph) {
+      if (tabPassphrases[id]) passphrase = tabPassphrases[id];
       clearVisibleData();
       adoptSession(id);
       try {
         applyUnlockedGraph(cached.graph, cached.usingLocalDraft, { keepIds: true });
       } catch (e) {
         sessions[id] = blankSession();
-        showNote("error", decryptFailMessage(id));
+        showNote("unlock", "");
       }
       return;
     }
@@ -670,10 +772,8 @@
     clearVisibleData();
     hideNote();
 
-    if (!passphrase) {
+    if (!passphrase && !tabPassphrases[id] && !knownPassphrases.length) {
       if ($("app").classList.contains("show")) showGate("");
-      else if (SUBJECTS[id] && SUBJECTS[id].allowMissing) $("err").textContent = "";
-      void hintIfLizzieMissing(gen);
       return;
     }
 
@@ -686,39 +786,48 @@
     }
 
     try {
-      const result = await readSubject(id, passphrase);
-      if (gen !== loadGen || subjectId !== id) return;
+      const result = fromGate
+        ? await unlockDefaultTab(($("pw").value || passphrase || "").trim())
+        : await readSubjectWithKnown(id);
+      if (gen !== loadGen) return;
+      if (!fromGate && subjectId !== id) return;
       if (result.kind === "empty") {
-        sessions[id] = blankSession();
+        sessions[subjectId] = blankSession();
         showNote("empty", "No entries yet");
+        writeHash(subjectId);
         bumpIdle();
         return;
       }
       if (result.kind === "error") {
         sessions[id] = blankSession();
         if (fromGate && gateIsOpen()) {
-          $("err").textContent = result.message;
+          $("err").textContent = result.message === LIZZIE_MISSING_MSG ? result.message : gateFailMessage();
           return;
         }
-        showNote("error", result.message);
+        if (result.message === LIZZIE_MISSING_MSG) showNote("error", result.message);
+        else showNote("unlock", gateFailMessage());
         bumpIdle();
         return;
       }
       publishedBlob = result.publishedBlob;
-      sessions[id] = blankSession();
-      sessions[id].publishedBlob = result.publishedBlob;
+      sessions[subjectId] = blankSession();
+      sessions[subjectId].publishedBlob = result.publishedBlob;
       applyUnlockedGraph(result.graph, result.usingLocalDraft);
       if (result.offerDraft && subjectId === id && gen === loadGen) {
         offerLocalDraft(result.offerDraft.local, result.offerDraft.published);
       }
     } catch (e) {
-      if (gen !== loadGen || subjectId !== id) return;
+      if (gen !== loadGen) return;
+      if (!fromGate && subjectId !== id) return;
       sessions[id] = blankSession();
-      const msg = (e && e.message) || decryptFailMessage(id);
-      if (fromGate && gateIsOpen()) $("err").textContent = msg;
-      else showNote("error", msg);
+      if (fromGate && gateIsOpen()) $("err").textContent = gateFailMessage();
+      else showNote("unlock", gateFailMessage());
     } finally {
-      if (gen === loadGen) $("unlock-btn").disabled = false;
+      if (gen === loadGen) {
+        $("unlock-btn").disabled = false;
+        const tabBtn = $("tab-unlock-btn");
+        if (tabBtn) tabBtn.disabled = false;
+      }
     }
   }
 
@@ -2535,19 +2644,36 @@
     sessions[subjectId] = blankSession();
     loadSubject(subjectId);
   });
-  document.querySelectorAll(".subject-switch [data-subject]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.subject;
-      if (!id || id === subjectId) return;
-      loadSubject(id);
-    });
+  $("tab-unlock-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const pw = ($("tab-pw").value || "").trim();
+    const btn = $("tab-unlock-btn");
+    if (!pw || (btn && btn.disabled)) return;
+    if (btn) btn.disabled = true;
+    $("tab-err").textContent = "Checking…";
+    rememberPassphrase(subjectId, pw);
+    sessions[subjectId] = blankSession();
+    loadSubject(subjectId);
+  });
+  $("subject-switch").addEventListener("click", (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("[data-subject]") : null;
+    if (!btn) return;
+    const id = btn.dataset.subject;
+    if (!id || id === subjectId) return;
+    loadSubject(id);
   });
   window.addEventListener("hashchange", () => {
+    if (gateIsOpen()) {
+      const id = subjectFromHash();
+      if (id !== subjectId) subjectId = id;
+      clearHash();
+      return;
+    }
     const id = subjectFromHash();
     if (id !== subjectId) loadSubject(id);
   });
   document.querySelectorAll(".nav [data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
-  $("btn-lock").addEventListener("click", () => lock("Locked."));
+  $("btn-lock").addEventListener("click", () => lock(""));
   $("btn-add").addEventListener("click", () => { if (graph) openEditor("chooser"); });
   $("btn-save").addEventListener("click", saveAll);
   document.addEventListener("click", (ev) => {
@@ -2630,6 +2756,6 @@
   window.__pmOpenDraftOffer = () => offerLocalDraft(graph, graph);
 
   subjectId = subjectFromHash();
-  syncSubjectTabs();
+  clearHash();
   loadSubject(subjectId);
 })();

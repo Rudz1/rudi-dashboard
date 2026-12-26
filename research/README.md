@@ -15,7 +15,7 @@ Separate private maps, kept apart. This page is not linked from the dashboard an
 
 That tool is the one `crypto.js` stays in lockstep with (`tools/encrypt.py`): AES-256-GCM, PBKDF2-HMAC-SHA256, 600000 iterations, a 16-byte salt and a 12-byte IV. The JSON file has `v`, `alg`, `kdf`, `iter`, `salt`, `iv` and `ct`. Point the tool at `research/data-heather.enc.json`, `research/data-jodie.enc.json`, `research/data-jodie-tinder.enc.json`, `research/data-karen.enc.json` or `research/data-krish.enc.json` instead of `research/data.enc.json`.
 
-The passphrase is typed once per visit and kept in memory only. The last-opened tab is the URL hash, `#lizzie`, `#heather`, `#jodie`, `#jodie-tinder`, `#karen` or `#krish`. Jodie's, Jodie Tinder's, Karen's and Krish's tabs allow a missing file and show "No entries yet" until their own encrypted file is published.
+The lock screen shows only a passphrase field and Unlock. Person tabs stay hidden until a tab decrypts. The passphrase is kept in memory only. If another tab uses a different passphrase, that tab asks for its own passphrase after the page is already unlocked. The last-opened tab is the URL hash, `#lizzie`, `#heather`, `#jodie`, `#jodie-tinder`, `#karen` or `#krish`, and that hash is written only after unlock. Jodie's, Jodie Tinder's, Karen's and Krish's tabs allow a missing file and show "No entries yet" until their own encrypted file is published.
 
 ## Photos
 

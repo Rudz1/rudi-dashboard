@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-store">
 <meta name="theme-color" content="#042f33">
 <title>Rudi · Research</title>
-<link rel="stylesheet" href="styles.css?v=20261223a">
+<link rel="stylesheet" href="styles.css?v=20261226a">
 </head>
 <body>
 <div id="gate">
@@ -56,7 +56,6 @@
       </label>
       <div class="chrome-toggles">
         <button type="button" class="textbtn" id="btn-toggle-menu" aria-controls="top-tools" aria-expanded="true">Menu ▴</button>
-        <button type="button" class="textbtn" id="btn-toggle-filters" aria-controls="filters" aria-expanded="true">Filters ▴</button>
       </div>
     </div>
     <div class="top-tools" id="top-tools">
@@ -85,6 +84,7 @@
       <div class="cy-stage">
         <div id="cy" role="img" aria-label="Relationship graph"></div>
         <div id="graph-photo" class="graph-photo" hidden></div>
+        <div id="node-card" class="node-card" hidden></div>
       </div>
     </section>
     <section class="view" id="person-view" data-view="person">
@@ -106,10 +106,16 @@
         <div class="blk" id="upcoming-list"></div>
       </div>
     </section>
-    <aside class="panel" id="panel">
-      <h2>Details</h2>
-      <p class="empty">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>
+    <aside class="panel-shell" id="panel-shell">
+      <div class="panel-bar">
+        <h2>Details</h2>
+        <button type="button" class="panel-toggle" id="btn-collapse-panel" aria-expanded="true" aria-controls="panel-shell" title="Hide details">Hide</button>
+      </div>
+      <div class="panel" id="panel">
+        <p class="empty">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>
+      </div>
     </aside>
+    <button type="button" class="panel-reopen" id="btn-expand-panel" hidden aria-controls="panel-shell" title="Show details">Details</button>
   </div>
 </div>
 
@@ -154,6 +160,6 @@
 <script src="vendor/cytoscape.min.js?v=20261113c"></script>
 <script src="crypto.js?v=20261113c"></script>
 <script src="save-online.js?v=20261113c"></script>
-<script src="app.js?v=20261223a"></script>
+<script src="app.js?v=20261226a"></script>
 </body>
 </html>

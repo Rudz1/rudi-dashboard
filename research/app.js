@@ -38,7 +38,7 @@
     organisations: "orgs", organisation: "orgs", organizations: "orgs", orgs: "orgs",
     notes: "notes", "notes & topics": "notes", topics: "notes", facts: "notes", other: "other",
   };
-  let currentLayout = "grouped";
+  const currentLayout = "grouped";
   const collapsedAreas = new Set();
   const touchedAreas = new Set(); // areas Rudi has folded/unfolded himself
   const AUTO_FOLD = { notes: 12 }; // big Notes & topics area starts folded until tapped open
@@ -48,7 +48,7 @@
     "looks after", "works at", "was at", "attending", "mentioned", "topic for", "fact about",
   ];
   const LS_MENU = "people-map-chrome-menu";
-  const LS_FILTERS = "people-map-chrome-filters";
+  const LS_PANEL = "people-map-panel";
   const IDLE_MS = 30 * 60 * 1000;
   const TZ = "Europe/London";
   /* Separate encrypted files per tab. Never merged, never loaded together. */
@@ -383,10 +383,11 @@
       cy.destroy();
       cy = null;
     }
-    $("panel").innerHTML = "<h2>Details</h2><p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
+    $("panel").innerHTML = "<p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
     $("person-profile").innerHTML = "";
     $("upcoming-list").innerHTML = "";
     clearGraphPhoto();
+    hideNodeCard();
     const search = $("search");
     if (search) search.value = "";
     heroSelectSilent = true;
@@ -402,7 +403,7 @@
     document.querySelectorAll(".nav [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "graph"));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.dataset.view === "graph"));
     $("workspace").classList.remove("no-panel");
-    $("panel").style.display = "";
+    applyPanelCollapsed();
     clearTimeout(idleTimer);
     showGate(msg || "Locked.");
   }
@@ -471,10 +472,11 @@
     currentView = "graph";
     const search = $("search");
     if (search) search.value = "";
-    $("panel").innerHTML = "<h2>Details</h2><p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
+    $("panel").innerHTML = "<p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
     $("person-profile").innerHTML = "";
     $("upcoming-list").innerHTML = "";
     clearGraphPhoto();
+    hideNodeCard();
     heroSelectSilent = true;
     try {
       $("hero-select").innerHTML = "";
@@ -487,7 +489,7 @@
     document.querySelectorAll(".nav [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "graph"));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.dataset.view === "graph"));
     $("workspace").classList.remove("no-panel");
-    $("panel").style.display = "";
+    applyPanelCollapsed();
     closeModal();
     closeSaveSettings();
     closeDraftOffer();
@@ -814,6 +816,7 @@
             color: typeInfo(e.type).color,
           },
           classes: "ent",
+          grabbable: false,
         };
       });
     const edges = uniquePairLinks((graph.links || []).filter((l) => visible.has(l.from) && visible.has(l.to)))
@@ -861,18 +864,20 @@
           parent: area ? "area-" + area : undefined,
         },
         classes: "ent g-ent" + (tl ? " g-tl" : "") + (isFocus ? " g-focus" : ""),
+        grabbable: false,
       });
     });
     AREAS.forEach((a) => {
       if (!counts[a.key]) return;
       const collapsed = folded(a.key);
-      nodes.push({ data: { id: "area-" + a.key, area: a.key, color: a.color }, classes: "grp" });
+      nodes.push({ data: { id: "area-" + a.key, area: a.key, color: a.color }, classes: "grp", grabbable: false });
       nodes.push({
         data: {
           id: "head-" + a.key, area: a.key, color: a.color, parent: "area-" + a.key,
           head: `${collapsed ? "\u25b8" : "\u25be"}  ${a.label.toUpperCase()}  ${counts[a.key]}`,
         },
         classes: "grp-head",
+        grabbable: false,
       });
     });
     const edges = uniquePairLinks((graph.links || []).filter((l) => shown.has(l.from) && shown.has(l.to)))
@@ -904,6 +909,13 @@
       minZoom: 0.2,
       maxZoom: 3,
       wheelSensitivity: 0.3,
+      autoungrabify: true,
+      autolock: false,
+      boxSelectionEnabled: false,
+      userPanningEnabled: true,
+      userZoomingEnabled: true,
+      panningEnabled: true,
+      zoomingEnabled: true,
       style: [
         {
           selector: "node",
@@ -1116,11 +1128,17 @@
         },
         {
           selector: "node.dim",
-          style: { opacity: 0.16, "text-opacity": 0 },
+          style: {
+            opacity: 0.78,
+            color: "#7f9e9c",
+            "text-opacity": 0.82,
+            "text-background-opacity": 0.5,
+            "border-color": "rgba(127,158,156,.45)",
+          },
         },
         {
           selector: "edge.dim",
-          style: { opacity: 0.07, "text-opacity": 0 },
+          style: { opacity: 0.12, "text-opacity": 0 },
         },
       ],
       layout: { name: "preset" },
@@ -1135,18 +1153,31 @@
       if (ev.target === cy) selectEntity(null);
     });
     cy.on("mouseover", "node.grp-head", () => { $("cy").style.cursor = "pointer"; });
-    cy.on("mouseout", "node.grp-head", () => { $("cy").style.cursor = ""; });
+    cy.on("mouseout", "node.grp-head", () => { $("cy").style.cursor = "default"; });
     cy.on("mouseover", "node.ent", (ev) => {
+      $("cy").style.cursor = "pointer";
       ev.target.addClass("hover");
       ev.target.connectedEdges().addClass("emphasized");
     });
     cy.on("mouseout", "node.ent", (ev) => {
+      $("cy").style.cursor = "default";
       ev.target.removeClass("hover");
       if (!ev.target.hasClass("selected")) ev.target.connectedEdges().removeClass("emphasized");
     });
     cy.on("mouseover", "edge", (ev) => ev.target.addClass("show-label"));
     cy.on("mouseout", "edge", (ev) => ev.target.removeClass("show-label"));
     cy.on("pan zoom resize", () => { onGraphViewportChange(); });
+    cy.on("grab drag free", "node", (ev) => {
+      ev.preventDefault();
+      if (ev.target && ev.target.ungrabify) ev.target.ungrabify();
+    });
+  }
+  function freezeGraphNodes() {
+    if (!cy) return;
+    cy.nodes().forEach((n) => {
+      n.ungrabify();
+      n.unlock();
+    });
   }
   function layoutOpts(name) {
     const box = cy ? Math.min(cy.width(), cy.height()) : 800;
@@ -1249,28 +1280,18 @@
     cy.zoom(z);
     cy.center();
   }
-  function redrawGraph(layoutName) {
+  function redrawGraph() {
     ensureCy();
-    if (layoutName) currentLayout = layoutName;
-    const name = currentLayout;
-    document.querySelectorAll("#filters [data-layout]").forEach((b) => b.classList.toggle("on", b.dataset.layout === name));
     muteGraphPhotoViewport();
     try {
       cy.elements().remove();
-      cy.add(graphElements(name === "grouped"));
-      if (name === "grouped") {
-        layoutGrouped();
-      } else if (name === "concentric") {
-        layoutMap();
-      } else {
-        cy.layout(layoutOpts(name)).run();
-        separateNameLabels();
-        cy.fit(undefined, Math.min(cy.width(), cy.height()) < 520 ? 28 : 56);
-        if (cy.zoom() < 0.85) { cy.zoom(0.85); cy.center(); }
-      }
+      cy.add(graphElements(true));
+      layoutGrouped();
+      freezeGraphNodes();
       applyGraphHighlights();
       rememberGraphPhotoHome();
       revealGraphPhoto();
+      showNodeCard(selectedId);
     } finally {
       unmuteGraphPhotoViewport();
     }
@@ -1431,32 +1452,8 @@
   }
   function renderFilters() {
     const el = $("filters");
-    el.innerHTML = TYPE_ORDER.map((t) => {
-      const on = typeFilter.has(t) ? " on" : "";
-      return `<button type="button" class="chip${on}" data-type="${esc(t)}" style="color:${typeInfo(t).color}"><i></i>${esc(typeInfo(t).label)}</button>`;
-    }).join("") +
-      `<span class="research-legend"><em>?</em> dashed = research (unconfirmed)</span>` +
-      `<div class="layout-btns">
-        <button type="button" class="textbtn" data-layout="grouped" title="Labelled areas: people, likes, dislikes, key events, events…">Grouped</button>
-        <button type="button" class="textbtn" data-layout="concentric">Map</button>
-        <button type="button" class="textbtn" data-layout="cose">Force</button>
-        <button type="button" class="textbtn" data-layout="breadthfirst">Tree</button>
-        <button type="button" class="textbtn" data-layout="circle">Circle</button>
-      </div>`;
-    el.querySelectorAll("[data-type]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const t = btn.dataset.type;
-        if (typeFilter.has(t)) typeFilter.delete(t);
-        else typeFilter.add(t);
-        if (typeFilter.size === 0) TYPE_ORDER.forEach((x) => typeFilter.add(x));
-        renderFilters();
-        redrawGraph();
-      });
-    });
-    el.querySelectorAll("[data-layout]").forEach((btn) => {
-      btn.classList.toggle("on", btn.dataset.layout === currentLayout);
-      btn.addEventListener("click", () => redrawGraph(btn.dataset.layout));
-    });
+    if (!el) return;
+    el.innerHTML = `<span class="research-legend"><em>?</em> dashed = research (unconfirmed)</span>`;
   }
 
   /* ---------- detail / profile ---------- */
@@ -1533,7 +1530,7 @@
   function renderPanel(id) {
     const el = $("panel");
     if (!id) {
-      el.innerHTML = "<h2>Details</h2><p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
+      el.innerHTML = "<p class=\"empty\">Click a person, pet, place, like or event to see how they connect. Tap an area heading to fold it away.</p>";
       return;
     }
     const e = entityById(id);
@@ -1704,6 +1701,7 @@
     setGraphPhotoAway(true);
   }
   function onGraphViewportChange() {
+    placeNodeCard();
     if (graphPhotoMute) {
       placeGraphPhoto();
       return;
@@ -1943,43 +1941,78 @@
     }));
   }
 
+  function nodeCardWriting(entity) {
+    const props = entity.properties || {};
+    const bits = [];
+    if (entity.notes) bits.push(String(entity.notes).trim());
+    ["description", "summary", "details", "how_we_met"].forEach((k) => {
+      const v = props[k];
+      if (v && String(v).trim() && !bits.includes(String(v).trim())) bits.push(String(v).trim());
+    });
+    return bits.filter(Boolean).join("\n\n");
+  }
+  function hideNodeCard() {
+    const card = $("node-card");
+    if (!card) return;
+    card.hidden = true;
+    card.replaceChildren();
+    card.removeAttribute("data-for");
+  }
+  function showNodeCard(id) {
+    const card = $("node-card");
+    if (!card) return;
+    const entity = (currentView === "graph" && graph && id) ? entityById(id) : null;
+    if (!entity || !cy || !cy.$id(id).length) {
+      hideNodeCard();
+      return;
+    }
+    const ti = typeInfo(entity.type);
+    const props = entity.properties || {};
+    const writing = nodeCardWriting(entity);
+    const kv = Object.keys(props).filter((k) => props[k] !== "" && props[k] != null && !isPhotoProp(k, props[k]) && !["description", "summary", "details", "how_we_met"].includes(k))
+      .slice(0, 6)
+      .map((k) => `<div class="kv"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v">${esc(Array.isArray(props[k]) ? props[k].join(", ") : props[k])}</div></div>`)
+      .join("");
+    card.innerHTML = `
+      <div class="type-pill" style="color:${ti.color}">${esc(ti.label)}</div>
+      <div class="name">${esc(displayName(entity))}</div>
+      <div class="meta">${esc(entity.id)}</div>
+      ${writing ? `<div class="writing">${esc(writing)}</div>` : ""}
+      ${kv}
+    `;
+    card.hidden = false;
+    card.setAttribute("data-for", entity.id);
+    placeNodeCard();
+  }
+  function placeNodeCard() {
+    const card = $("node-card");
+    if (!card || card.hidden || !selectedId || !cy || (typeof cy.destroyed === "function" && cy.destroyed())) return;
+    const n = cy.$id(selectedId);
+    if (!n.length) return;
+    const stage = card.parentElement;
+    if (!stage) return;
+    const rp = n.renderedPosition();
+    const sw = stage.clientWidth;
+    const sh = stage.clientHeight;
+    const cw = card.offsetWidth || 240;
+    const ch = card.offsetHeight || 120;
+    const gap = 14;
+    let left = rp.x + gap;
+    let top = rp.y - 10;
+    if (left + cw > sw - 8) left = rp.x - cw - gap;
+    if (left < 8) left = 8;
+    if (top + ch > sh - 8) top = sh - ch - 8;
+    if (top < 8) top = 8;
+    card.style.left = Math.round(left) + "px";
+    card.style.top = Math.round(top) + "px";
+  }
   function selectEntity(id) {
-    const wasEmpty = !selectedId;
     selectedId = id;
     applyGraphHighlights();
-    if (id && cy && currentView === "graph" && cy.$id(id).length) {
-      // Bring an off-screen selection into view (mainly for phones).
-      const n = cy.$id(id);
-      const hood = n.closedNeighborhood().nodes();
-      const rb = hood.renderedBoundingBox({ includeLabels: true });
-      const m = 16;
-      const inView = rb.x1 >= m && rb.y1 >= m && rb.x2 <= cy.width() - m && rb.y2 <= cy.height() - m;
-      if (!inView) {
-        const bb = hood.boundingBox({ includeLabels: true });
-        const zFit = Math.min((cy.width() - 2 * m) / Math.max(bb.w, 1), (cy.height() - 2 * m) / Math.max(bb.h, 1));
-        const z = Math.max(0.55, Math.min(cy.zoom(), zFit));
-        const target = z >= zFit - 1e-6 ? { x: bb.x1 + bb.w / 2, y: bb.y1 + bb.h / 2 } : n.position();
-        muteGraphPhotoViewport();
-        cy.animate({
-          zoom: z,
-          pan: { x: cy.width() / 2 - target.x * z, y: cy.height() / 2 - target.y * z },
-          duration: 220,
-          complete: () => {
-            unmuteGraphPhotoViewport();
-            revealGraphPhoto();
-          },
-        });
-      }
-    }
     renderPanel(id);
+    showNodeCard(id);
     revealGraphPhoto();
-    const empty = !id;
-    if (empty !== wasEmpty) {
-      updatePanelChrome();
-      refitGraph();
-    } else {
-      updatePanelChrome();
-    }
+    updatePanelChrome();
     bumpIdle();
   }
 
@@ -1989,7 +2022,8 @@
     document.querySelectorAll(".nav [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.dataset.view === name));
     $("workspace").classList.toggle("no-panel", name !== "graph");
-    $("panel").style.display = name === "graph" ? "" : "none";
+    applyPanelCollapsed();
+    if (name !== "graph") hideNodeCard();
     if (name === "person") renderPersonProfile(selectedId && entityById(selectedId) && entityById(selectedId).type === "Person" ? selectedId : ($("person-select").value || null));
     if (name === "upcoming") renderUpcoming();
     updatePanelChrome();
@@ -2441,29 +2475,54 @@
       }
     });
   }
-  function updatePanelChrome() {
+  function panelCollapsed() {
+    return localStorage.getItem(LS_PANEL) === "0";
+  }
+  function applyPanelCollapsed() {
     const ws = $("workspace");
-    if (!ws) return;
-    const empty = currentView === "graph" && !selectedId;
-    ws.classList.toggle("panel-empty", empty);
+    const collapsed = panelCollapsed();
+    const graphOn = currentView === "graph";
+    if (ws) ws.classList.toggle("panel-collapsed", collapsed || !graphOn);
+    const collapseBtn = $("btn-collapse-panel");
+    const expandBtn = $("btn-expand-panel");
+    if (collapseBtn) {
+      collapseBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      collapseBtn.textContent = "Hide";
+    }
+    if (expandBtn) expandBtn.hidden = !graphOn || !collapsed;
+  }
+  function resizeGraphKeepView() {
+    if (!cy) return;
+    const view = snapshotGraphViewport();
+    cy.resize();
+    if (view) {
+      cy.zoom(view.zoom);
+      cy.pan(view.pan);
+    }
+    placeNodeCard();
+    placeGraphPhoto();
+  }
+  function setPanelCollapsed(collapsed) {
+    localStorage.setItem(LS_PANEL, collapsed ? "0" : "1");
+    applyPanelCollapsed();
+    requestAnimationFrame(() => {
+      resizeGraphKeepView();
+      requestAnimationFrame(resizeGraphKeepView);
+    });
+  }
+  function updatePanelChrome() {
+    applyPanelCollapsed();
   }
   function applyChrome() {
     const menuOpen = chromeExpanded(LS_MENU);
-    const filtersOpen = chromeExpanded(LS_FILTERS);
     const app = $("app");
     if (app) {
       app.classList.toggle("menu-collapsed", !menuOpen);
-      app.classList.toggle("filters-collapsed", !filtersOpen);
     }
     const menuBtn = $("btn-toggle-menu");
-    const filterBtn = $("btn-toggle-filters");
     if (menuBtn) {
       menuBtn.setAttribute("aria-expanded", menuOpen ? "true" : "false");
       menuBtn.textContent = menuOpen ? "Menu ▴" : "Menu ▾";
-    }
-    if (filterBtn) {
-      filterBtn.setAttribute("aria-expanded", filtersOpen ? "true" : "false");
-      filterBtn.textContent = filtersOpen ? "Filters ▴" : "Filters ▾";
     }
     updatePanelChrome();
     refitGraph();
@@ -2498,11 +2557,13 @@
   $("btn-add").addEventListener("click", () => { if (graph) openEditor("chooser"); });
   $("btn-save").addEventListener("click", saveAll);
   document.addEventListener("click", (ev) => {
-    const t = ev.target && ev.target.closest ? ev.target.closest("#btn-toggle-menu, #btn-toggle-filters") : null;
+    const t = ev.target && ev.target.closest ? ev.target.closest("#btn-toggle-menu") : null;
     if (!t) return;
     ev.preventDefault();
-    toggleChrome(t.id === "btn-toggle-filters" ? LS_FILTERS : LS_MENU);
+    toggleChrome(LS_MENU);
   });
+  $("btn-collapse-panel").addEventListener("click", () => setPanelCollapsed(true));
+  $("btn-expand-panel").addEventListener("click", () => setPanelCollapsed(false));
   window.addEventListener("resize", () => { if ($("app").classList.contains("show")) refitGraph(); }, { passive: true });
   $("btn-saving").addEventListener("click", () => openSaveSettings("settings"));
   $("save-settings-form").addEventListener("submit", (ev) => { ev.preventDefault(); storeTokenFromForm(); });
@@ -2565,11 +2626,12 @@
   window.__pmSelect = (id) => selectEntity(id);
   window.__pmCy = () => cy;
   window.__pmToggleArea = (k) => toggleArea(k);
-  window.__pmSetChrome = (menuOpen, filtersOpen) => {
+  window.__pmApplyGraph = (next) => applyUnlockedGraph(next, false);
+  window.__pmSetChrome = (menuOpen) => {
     localStorage.setItem(LS_MENU, menuOpen ? "1" : "0");
-    localStorage.setItem(LS_FILTERS, filtersOpen ? "1" : "0");
     applyChrome();
   };
+  window.__pmSetPanel = (open) => setPanelCollapsed(!open);
   window.__pmOpenSaving = (mode) => openSaveSettings(mode || "settings");
   window.__pmOpenDraftOffer = () => offerLocalDraft(graph, graph);
 

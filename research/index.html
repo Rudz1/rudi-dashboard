@@ -6,44 +6,24 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta http-equiv="Cache-Control" content="no-store">
 <meta name="theme-color" content="#042f33">
-<title>Rudi · Research</title>
-<link rel="stylesheet" href="styles.css?v=20261226b">
+<link rel="icon" href="../assets/phoenix.png">
+<title></title>
+<link rel="stylesheet" href="styles.css?v=20261226g">
 </head>
 <body>
 <div id="gate">
-  <div class="subject-bar">
-    <div class="subject-switch" role="tablist" aria-label="Research">
-      <button type="button" class="subject-tab" role="tab" data-subject="lizzie" aria-selected="true">Lizzie</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="heather" aria-selected="false">Heather</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="jodie" aria-selected="false">Jodie</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="jodie-tinder" aria-selected="false">Jodie Tinder</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="karen" aria-selected="false">Karen</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="krish" aria-selected="false">Krish</button>
-    </div>
-  </div>
   <div class="gate-main">
-    <h1>RUDI · RESEARCH</h1>
-    <p class="sub">A private research map of the people you care about. Nothing is shown until you unlock it. All personal data on this page is encrypted.</p>
     <form id="unlock-form" autocomplete="off">
       <input id="pw" type="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase" autofocus>
       <button type="submit" class="go" id="unlock-btn">Unlock</button>
     </form>
     <div class="err" id="err" role="status"></div>
-    <p class="hint">The passphrase is not stored in this page. Use the one you were given privately.</p>
-    <p class="hint"><a class="textbtn" href="../">Today</a> <a class="textbtn" href="../map/">Map</a></p>
   </div>
 </div>
 
 <div id="app">
   <div class="subject-bar">
-    <div class="subject-switch" role="tablist" aria-label="Research">
-      <button type="button" class="subject-tab" role="tab" data-subject="lizzie" aria-selected="true">Lizzie</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="heather" aria-selected="false">Heather</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="jodie" aria-selected="false">Jodie</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="jodie-tinder" aria-selected="false">Jodie Tinder</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="karen" aria-selected="false">Karen</button>
-      <button type="button" class="subject-tab" role="tab" data-subject="krish" aria-selected="false">Krish</button>
-    </div>
+    <div class="subject-switch" id="subject-switch" role="tablist" aria-label="Research"></div>
   </div>
   <div class="example-banner" id="example-banner">Example data only — fictional people, pets and places. This will be replaced when Duck publishes the real encrypted file.</div>
   <div class="local-banner" id="local-banner" hidden>Using a local draft saved in this browser. <button type="button" class="textbtn" id="revert-published">Revert to published copy</button></div>
@@ -76,6 +56,11 @@
 
   <div id="subject-note" class="subject-note" hidden>
     <p id="subject-note-text" role="status"></p>
+    <form id="tab-unlock-form" autocomplete="off" hidden>
+      <input id="tab-pw" type="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase">
+      <button type="submit" class="go" id="tab-unlock-btn">Unlock</button>
+      <div class="err" id="tab-err" role="status"></div>
+    </form>
   </div>
 
   <div class="workspace" id="workspace">
@@ -160,6 +145,6 @@
 <script src="vendor/cytoscape.min.js?v=20261113c"></script>
 <script src="crypto.js?v=20261113c"></script>
 <script src="save-online.js?v=20261113c"></script>
-<script src="app.js?v=20261226f"></script>
+<script src="app.js?v=20261226g"></script>
 </body>
 </html>

@@ -80,10 +80,12 @@
           esc(node.label || node.title || "Linked") +
         "</button>" +
         '<div class="linked-body" data-body="' + esc(key) + '"' + (openNow ? "" : " hidden") + ">" +
-          "<strong>" + esc(node.title || node.label || "") + "</strong>" +
-          (node.category ? "<small>" + esc(node.category) + "</small>" : "") +
-          (node.details ? '<p class="notes">' + esc(node.details) + "</p>" : "") +
-          nestedHtml(node.linked, key) +
+          (openNow
+            ? ("<strong>" + esc(node.title || node.label || "") + "</strong>" +
+              (node.category ? "<small>" + esc(node.category) + "</small>" : "") +
+              (node.details ? '<p class="notes">' + esc(node.details) + "</p>" : "") +
+              nestedHtml(node.linked, key))
+            : "") +
         "</div>"
       );
     }).join("");
@@ -105,7 +107,7 @@
           "</button>" +
           ((item.linked && item.linked.length)
             ? '<button type="button" class="linked-btn" data-expand="' + esc(key) + '" aria-expanded="' + (openNow ? "true" : "false") + '">Linked (' + item.linked.length + ")</button>" +
-              '<div class="linked-body" data-body="' + esc(key) + '"' + (openNow ? "" : " hidden") + ">" + nestedHtml(item.linked, key) + "</div>"
+              '<div class="linked-body" data-body="' + esc(key) + '"' + (openNow ? "" : " hidden") + ">" + (openNow ? nestedHtml(item.linked, key) : "") + "</div>"
             : "") +
         "</li>"
       );
@@ -258,35 +260,43 @@
     }
   }
 
+  function cryptoReady() {
+    return typeof PeopleCrypto !== "undefined" && PeopleCrypto && typeof PeopleCrypto.decrypt === "function";
+  }
+
   async function discover() {
     const next = Object.assign({}, blobs);
-    for (let i = 0; i < SUBJECTS.length; i++) {
-      const s = SUBJECTS[i];
-      if (next[s.id]) continue;
-      const result = await fetchBlob(s);
-      if (result.blob) next[s.id] = result.blob;
-    }
+    const pending = SUBJECTS.filter((s) => !next[s.id]);
+    const results = await Promise.all(pending.map((s) => fetchBlob(s).then((result) => ({ id: s.id, result: result }))));
+    results.forEach((row) => {
+      if (row.result && row.result.blob) next[row.id] = row.result.blob;
+    });
     blobs = next;
   }
 
   async function unlockWith(passphrase) {
     const pw = String(passphrase || "").trim();
     if (!pw) return { opened: 0 };
-    if (!(window.PeopleCrypto && PeopleCrypto.decrypt)) {
+    if (!cryptoReady()) {
       throw new Error("Decrypt helper failed to load.");
     }
-    let opened = 0;
-    for (let i = 0; i < SUBJECTS.length; i++) {
-      const s = SUBJECTS[i];
-      if (!blobs[s.id] || unlocked[s.id]) continue;
+    const pending = SUBJECTS.filter((s) => blobs[s.id] && !unlocked[s.id]);
+    const results = await Promise.all(pending.map(async (s) => {
       try {
         const graph = await PeopleCrypto.decrypt(blobs[s.id], pw);
         if (!graph || typeof graph !== "object" || Array.isArray(graph)) throw new Error("bad");
-        graphs[s.id] = graph;
-        unlocked[s.id] = true;
-        opened += 1;
-      } catch (e) {}
-    }
+        return { id: s.id, graph: graph };
+      } catch (e) {
+        return { id: s.id, graph: null };
+      }
+    }));
+    let opened = 0;
+    results.forEach((row) => {
+      if (!row.graph) return;
+      graphs[row.id] = row.graph;
+      unlocked[row.id] = true;
+      opened += 1;
+    });
     return { opened: opened };
   }
 
@@ -296,7 +306,7 @@
     const pw = ($("pw").value || "").trim();
     if (!pw || btn.disabled) return;
     btn.disabled = true;
-    $("err").textContent = "Checking…";
+    $("err").textContent = "Unlocking…";
     try {
       await discover();
       const result = await unlockWith(pw);
@@ -322,19 +332,23 @@
     const pw = ($("pw-more").value || "").trim();
     if (!pw || btn.disabled) return;
     btn.disabled = true;
-    $("err-more").textContent = "Checking…";
-    const result = await unlockWith(pw);
-    if (!result.opened) {
-      $("err-more").textContent = "That passphrase did not unlock any remaining tab.";
-      btn.disabled = false;
-      return;
+    $("err-more").textContent = "Unlocking…";
+    try {
+      const result = await unlockWith(pw);
+      if (!result.opened) {
+        $("err-more").textContent = "That passphrase did not unlock any remaining tab.";
+        btn.disabled = false;
+        return;
+      }
+      if (passphrases.indexOf(pw) === -1) passphrases.push(pw);
+      $("pw-more").value = "";
+      $("err-more").textContent = "";
+      $("unlock-more").hidden = true;
+      applyUnlocked();
+      toast("Unlocked " + result.opened + " more tab" + (result.opened === 1 ? "" : "s") + ".");
+    } catch (e) {
+      $("err-more").textContent = (e && e.message) || "Could not unlock.";
     }
-    if (passphrases.indexOf(pw) === -1) passphrases.push(pw);
-    $("pw-more").value = "";
-    $("err-more").textContent = "";
-    $("unlock-more").hidden = true;
-    applyUnlocked();
-    toast("Unlocked " + result.opened + " more tab" + (result.opened === 1 ? "" : "s") + ".");
     btn.disabled = false;
   });
 

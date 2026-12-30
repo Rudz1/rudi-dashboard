@@ -1,10 +1,12 @@
-/* Intelligence source — edit this file only when the spreadsheet URL changes.
-   Leave csvUrl empty to load the local sample CSV (obviously fake rows).
-   When the Google Sheet is ready, publish it as CSV and paste that URL here.
-   Example published CSV URL:
-   https://docs.google.com/spreadsheets/d/e/SHEET_ID/pub?output=csv
+/* Intelligence source.
+   Default: after the Research passphrase unlock, rows come from the encrypted
+   Research files (research/data*.enc.json). Nothing is fetched or shown before unlock.
+
+   Optional future source: an encrypted spreadsheet or encrypted CSV.
+   Do not put a public Google Sheet CSV URL here. A published Sheet is world-readable
+   and would expose personal data. Any later sheet/CSV source must itself be encrypted
+   and unlocked with the same client-side passphrase flow.
 */
 window.INTELLIGENCE_CONFIG = {
-  csvUrl: "",
-  sampleCsv: "sample.csv",
+  encryptedCsvUrl: "",
 };

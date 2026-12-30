@@ -1,8 +1,9 @@
-/* Intelligence CSV parser. Shared by the Intelligence tab and the Map overlay. */
+/* Intelligence row helpers. Shared by the Intelligence tab and the Map overlay.
+   Default loading does not fetch a sample CSV or a public Google Sheet. */
 (function (root) {
   "use strict";
 
-  const COLS = ["id", "title", "category", "address", "lat", "lng", "linked_to", "details", "date", "source"];
+  const COLS = ["id", "title", "category", "address", "lat", "lng", "linked_to", "details", "date", "source", "plate", "make", "model", "colour"];
 
   function splitCsvLine(line) {
     const out = [];
@@ -56,10 +57,14 @@
   function colorFor(category) {
     const key = String(category || "").toLowerCase();
     if (key === "person") return "#ff8fa3";
-    if (key === "vehicle") return "#f5c451";
-    if (key === "object") return "#b9a4ff";
-    if (key === "note") return "#a9d3d0";
-    if (key === "place") return "#5ce1c5";
+    if (key === "vehicle" || key === "plate") return "#f5c451";
+    if (key === "colour") return "#ffa94d";
+    if (key === "object" || key === "mention") return "#b9a4ff";
+    if (key === "note" || key === "statement") return "#a9d3d0";
+    if (key === "place" || key === "address") return "#5ce1c5";
+    if (key === "pet") return "#ffa94d";
+    if (key === "organisation") return "#f08cf0";
+    if (key === "event") return "#d4e157";
     return "#6cc7ff";
   }
 
@@ -81,6 +86,10 @@
         details: row.details || "",
         date: row.date || "",
         source: row.source || "",
+        plate: row.plate || "",
+        make: row.make || "",
+        model: row.model || "",
+        colour: row.colour || row.color || "",
         color: colorFor(row.category),
       };
     });
@@ -94,7 +103,7 @@
     return (entity.linkedIds || []).map((id) => {
       const child = byId[id];
       if (!child) {
-        return { id: id, label: id, title: id, category: "", details: "Linked id is not in the sheet.", linked: [] };
+        return { id: id, label: id, title: id, category: "", details: "Linked id is not in the unlocked data.", linked: [] };
       }
       return {
         id: child.id,
@@ -105,6 +114,10 @@
         details: child.details,
         date: child.date,
         source: child.source,
+        plate: child.plate,
+        make: child.make,
+        model: child.model,
+        colour: child.colour,
         lat: child.lat,
         lng: child.lng,
         color: child.color,
@@ -124,6 +137,10 @@
       details: e.details,
       date: e.date,
       source: e.source,
+      plate: e.plate,
+      make: e.make,
+      model: e.model,
+      colour: e.colour,
       color: e.color,
       lat: e.lat,
       lng: e.lng,
@@ -138,27 +155,8 @@
     });
   }
 
-  async function loadRows(opts) {
-    const cfg = (root.INTELLIGENCE_CONFIG || {});
-    const csvUrl = String((opts && opts.csvUrl) || cfg.csvUrl || "").trim();
-    const samplePath = (opts && opts.sampleCsv) || cfg.sampleCsv || "sample.csv";
-    const base = (opts && opts.base) || "";
-    async function fetchText(url) {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error("Could not read " + url);
-      return res.text();
-    }
-    if (csvUrl) {
-      try {
-        const text = await fetchText(csvUrl);
-        return { rows: parseCsv(text), source: "sheet", url: csvUrl };
-      } catch (e) {
-        const text = await fetchText(base + samplePath);
-        return { rows: parseCsv(text), source: "sample-fallback", url: samplePath, error: (e && e.message) || "Sheet fetch failed." };
-      }
-    }
-    const text = await fetchText(base + samplePath);
-    return { rows: parseCsv(text), source: "sample", url: samplePath };
+  async function loadRows() {
+    return { rows: [], source: "locked", url: "" };
   }
 
   root.IntelligenceCsv = {
@@ -169,5 +167,6 @@
     toListItems: toListItems,
     loadRows: loadRows,
     validCoord: validCoord,
+    nestLinked: nestLinked,
   };
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

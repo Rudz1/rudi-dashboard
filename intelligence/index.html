@@ -9,14 +9,34 @@
 <title>Rudi · Intelligence</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
 <link rel="icon" href="../assets/phoenix.png">
-<link rel="stylesheet" href="../map/style.css?v=20261230d">
-<link rel="stylesheet" href="../map/overlay.css?v=20261230d">
-<link rel="stylesheet" href="style.css?v=20261230d">
+<link rel="stylesheet" href="../map/style.css?v=20261230e">
+<link rel="stylesheet" href="../map/overlay.css?v=20261230e">
+<link rel="stylesheet" href="style.css?v=20261230e">
 </head>
 <body class="intel-page">
 <div id="map" role="application" aria-label="Intelligence map"></div>
 
-<div id="app">
+<div id="gate">
+  <div class="gate-card">
+    <p class="kicker">Rudi · Intelligence</p>
+    <h1>INTELLIGENCE</h1>
+    <p class="sub">People, places, and linked records from the encrypted Research files. Nothing is shown until you unlock it. All personal data stays encrypted until this page decrypts it in your browser.</p>
+    <form id="unlock-form" autocomplete="off">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase" autofocus>
+      <button type="submit" class="go" id="unlock-btn">Unlock</button>
+    </form>
+    <div class="err" id="err" role="status"></div>
+    <p class="hint">The passphrase is not stored in this page. Use the one you were given privately. Tabs that share a passphrase unlock together.</p>
+    <nav class="gate-nav" aria-label="Dashboard">
+      <a class="pill" href="../command.html">Today</a>
+      <a class="pill" href="../research/">Research</a>
+      <a class="pill" href="../map/">Map</a>
+      <a class="pill" href="../">Dashboard</a>
+    </nav>
+  </div>
+</div>
+
+<div id="app" hidden>
   <header class="chrome">
     <nav class="nav-pills" aria-label="Dashboard">
       <a class="pill" href="../command.html">Today</a>
@@ -31,26 +51,48 @@
     <div class="chrome-actions">
       <button type="button" class="iconish" id="btn-globe">Globe</button>
       <button type="button" class="iconish" id="btn-list" aria-pressed="true">List</button>
+      <button type="button" class="iconish" id="btn-unlock-more" hidden>Unlock more tabs</button>
+      <button type="button" class="iconish" id="btn-lock">Lock</button>
     </div>
   </header>
 
-  <p class="source-banner" id="source-banner">Loading spreadsheet…</p>
+  <p class="source-banner" id="source-banner">Unlock to load encrypted Research profiles.</p>
 
   <aside class="intel-list" id="intel-list" aria-label="Intelligence rows">
     <div class="intel-list-head">
       <h1>Intelligence</h1>
-      <p class="note" id="schema-note">Columns: id, title, category, address, lat, lng, linked_to, details, date, source. Sample rows are invented.</p>
+      <p class="note" id="schema-note">People, places, and linked entities from the unlocked Research tabs.</p>
     </div>
     <ul id="rows"></ul>
   </aside>
+
+  <div class="modal" id="unlock-more" hidden>
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="unlock-more-title">
+      <h2 id="unlock-more-title">Unlock more tabs</h2>
+      <p class="note" id="unlock-more-note">Some Research tabs use a different passphrase. Unlocking them does not lock the tabs already open.</p>
+      <form id="unlock-more-form" autocomplete="off">
+        <label class="field">
+          <span>Passphrase</span>
+          <input id="pw-more" type="password" autocomplete="off" placeholder="Passphrase for remaining tabs">
+        </label>
+        <div class="err" id="err-more" role="status"></div>
+        <div class="actions">
+          <button type="submit" class="iconish gold" id="unlock-more-btn">Unlock</button>
+          <button type="button" class="iconish" id="unlock-more-close">Close</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
-<script src="config.js?v=20261230d"></script>
-<script src="csv.js?v=20261230d"></script>
-<script src="../map/overlay.js?v=20261230d"></script>
-<script src="app.js?v=20261230d"></script>
+<script src="../research/crypto.js?v=20261113c"></script>
+<script src="config.js?v=20261230e"></script>
+<script src="csv.js?v=20261230e"></script>
+<script src="from-research.js?v=20261230e"></script>
+<script src="../map/overlay.js?v=20261230e"></script>
+<script src="app.js?v=20261230e"></script>
 </body>
 </html>

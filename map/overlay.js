@@ -220,6 +220,10 @@
         const rows = [
           ["Category", node.category],
           ["Address", node.address],
+          ["Plate", node.plate],
+          ["Make", node.make],
+          ["Model", node.model],
+          ["Colour", node.colour],
           ["Date", node.date],
           ["Source", node.source],
         ].filter((r) => r[1]).map((r) =>
@@ -244,6 +248,10 @@
         ["Address", item.address],
         ["Town", item.town],
         ["Postcode", item.postcode],
+        ["Plate", item.plate],
+        ["Make", item.make],
+        ["Model", item.model],
+        ["Colour", item.colour],
         ["Role", item.role],
         ["Tab", item.subjectLabel],
         ["Date", item.date],

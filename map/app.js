@@ -44,6 +44,7 @@
   let unlocked = {};
   let locations = [];
   let intelItems = [];
+  let intelById = {};
   let markers = [];
   let filterPerson = "all";
   let searchTerm = "";
@@ -55,7 +56,6 @@
   let lastNominatim = 0;
   let toastTimer = null;
   let styleReady = false;
-  let intelOnly = false;
   let researchOpen = false;
 
   function toast(msg) {
@@ -376,7 +376,6 @@
   function visibleLocations() {
     const q = searchTerm.trim().toLowerCase();
     return locations.filter((loc) => {
-      if (intelOnly) return false;
       if (filterPerson !== "all" && filterPerson !== "intelligence" && loc.subjectId !== filterPerson) return false;
       if (filterPerson === "intelligence") return false;
       if (!q) return true;
@@ -419,6 +418,10 @@
       sources: loc.sources,
       source: loc.source || loc.sources,
       date: loc.date,
+      plate: loc.plate,
+      make: loc.make,
+      model: loc.model,
+      colour: loc.colour,
       color: loc.color,
       subjectId: loc.subjectId,
       subjectLabel: loc.subjectLabel,
@@ -438,8 +441,7 @@
       return;
     }
     const researchPins = visibleLocations().filter((loc) => loc.coords).map(toOverlayItem);
-    const intelPins = visibleIntel();
-    overlay.setItems(researchPins.concat(intelPins));
+    overlay.setItems(researchPins);
   }
 
   function flyToPoint(lng, lat, zoom, pitch) {
@@ -497,8 +499,7 @@
     const chips = ['<button type="button" class="chip' + (filterPerson === "all" ? " on" : "") + '" data-person="all">All</button>']
       .concat(unlockedList.map((s) =>
         '<button type="button" class="chip' + (filterPerson === s.id ? " on" : "") + '" data-person="' + esc(s.id) + '" style="color:' + esc(s.color) + '"><i></i>' + esc(s.label) + "</button>"
-      ))
-      .concat(intelItems.length ? ['<button type="button" class="chip' + (filterPerson === "intelligence" ? " on" : "") + '" data-person="intelligence" style="color:#5ce1c5"><i></i>Intelligence</button>'] : []);
+      ));
     el.innerHTML = chips.join("");
   }
 
@@ -696,40 +697,60 @@
   function showApp() {
     $("gate").style.display = "none";
     $("app").hidden = false;
-    researchOpen = !intelOnly;
+    researchOpen = true;
     rebuildLocations();
+    rebuildIntelligence();
     refreshUi();
     clearGatePadding();
     if (map) map.resize();
   }
 
-  async function loadIntelligence() {
-    if (!window.IntelligenceCsv) return;
-    try {
-      const loaded = await IntelligenceCsv.loadRows({ base: "../intelligence/" });
-      const byId = IntelligenceCsv.toEntities(loaded.rows);
-      intelItems = IntelligenceCsv.toMapItems(byId);
-    } catch (e) {
-      intelItems = [];
+  function intelIdFor(subjectId, entityId) {
+    if (!subjectId || !entityId || !intelById) return "";
+    const keys = ["person", "place", "address", "vehicle", "statement", "mention", "pet", "organisation", "event"];
+    for (let i = 0; i < keys.length; i++) {
+      const id = subjectId + ":" + keys[i] + ":" + entityId;
+      if (intelById[id]) return id;
     }
+    const addressGuess = subjectId + ":address:" + entityId;
+    return intelById[addressGuess] ? addressGuess : "";
   }
 
-  async function showIntelOnly() {
-    intelOnly = true;
-    researchOpen = false;
-    await loadIntelligence();
-    showApp();
-    toast("Showing Intelligence sample pins. Research stays locked.");
+  function linkedFromIntel(subjectId, entityId, fallback) {
+    const id = intelIdFor(subjectId, entityId);
+    if (!id || !window.IntelligenceCsv) return fallback || [];
+    return IntelligenceCsv.nestLinked(intelById[id], intelById);
+  }
+
+  function rebuildIntelligence() {
+    intelItems = [];
+    intelById = {};
+    if (!window.IntelligenceFromResearch || !window.IntelligenceCsv) return;
+    const model = IntelligenceFromResearch.modelFromUnlocked(graphs, SUBJECTS);
+    const rows = IntelligenceFromResearch.toRows(model);
+    intelById = IntelligenceCsv.toEntities(rows);
+    intelItems = IntelligenceCsv.toMapItems(intelById);
+    locations.forEach((loc) => {
+      loc.linked = linkedFromIntel(loc.subjectId, loc.entityId, loc.linked);
+      const intel = intelById[intelIdFor(loc.subjectId, loc.entityId)];
+      if (intel) {
+        loc.plate = intel.plate;
+        loc.make = intel.make;
+        loc.model = intel.model;
+        loc.colour = intel.colour;
+      }
+    });
   }
 
   function lockAll(msg) {
     graphs = {};
     unlocked = {};
     locations = [];
+    intelItems = [];
+    intelById = {};
     selectedId = null;
     filterPerson = "all";
     searchTerm = "";
-    intelOnly = false;
     researchOpen = false;
     $("search").value = "";
     clearMarkers();
@@ -846,8 +867,6 @@
       }
       if (opened) {
         rememberSession(session);
-        intelOnly = false;
-        await loadIntelligence();
         showApp();
         return;
       }
@@ -874,8 +893,6 @@
       rememberSession([pw]);
       $("pw").value = "";
       $("err").textContent = "";
-      intelOnly = false;
-      await loadIntelligence();
       showApp();
       if (remainingSubjects().length) toast("Some tabs need a different passphrase.");
     } catch (e) {
@@ -904,6 +921,7 @@
     $("err-more").textContent = "";
     $("unlock-more").hidden = true;
     rebuildLocations();
+    rebuildIntelligence();
     refreshUi();
     toast("Unlocked " + result.opened + " more tab" + (result.opened === 1 ? "" : "s") + ".");
     btn.disabled = false;
@@ -925,7 +943,6 @@
   });
   $("btn-close-unpinned").addEventListener("click", () => { $("unpinned").hidden = true; });
   $("btn-locate-all").addEventListener("click", locateAll);
-  $("btn-intel-only").addEventListener("click", () => { showIntelOnly(); });
   $("btn-add").addEventListener("click", () => {
     if (mode === "add") { setMode(null); return; }
     pendingPlaceId = null;
@@ -993,6 +1010,5 @@
   });
 
   initMap();
-  loadIntelligence();
   bootUnlock();
 })();

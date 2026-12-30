@@ -79,7 +79,7 @@ a{color:inherit}
 .pill,.iconish{
   appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:.28rem;
   background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);
-  border-radius:999px;padding:.34rem .72rem;font-size:.72rem;font-weight:800;
+  border-radius:999px;padding:.34rem .72rem;font-size:.72rem;font-weight:700;
   letter-spacing:.05em;text-decoration:none;line-height:1.2;white-space:nowrap;
 }
 .pill.on,.iconish.gold{background:rgba(245,196,81,.16);border-color:rgba(245,196,81,.5);color:var(--gold)}
@@ -166,18 +166,7 @@ a{color:inherit}
 .card .actions,.modal .actions{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.75rem}
 .card a.research-link{color:var(--gold);font-weight:800;text-decoration:none;border-bottom:1px solid rgba(245,196,81,.4)}
 
-.pin{
-  width:1.15rem;height:1.15rem;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
-  border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer;
-  background:var(--c,#5ce1c5);
-}
-.pin.custom{border-style:dashed}
-.cluster{
-  min-width:1.7rem;height:1.7rem;padding:0 .35rem;border-radius:999px;
-  background:rgba(4,47,51,.88);border:2px solid var(--gold);color:var(--gold);
-  font-size:.72rem;font-weight:800;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 6px 16px rgba(0,0,0,.35);cursor:pointer;
-}
+/* Pin, cluster, and callout rules live in overlay.css. */
 
 .modal{
   position:fixed;inset:0;background:rgba(2,16,18,.62);display:flex;align-items:center;justify-content:center;
@@ -220,28 +209,19 @@ a{color:inherit}
     top:auto;left:0;right:0;bottom:0;width:100%;max-height:min(72dvh,34rem);
     border-radius:1.1rem 1.1rem 0 0;padding-bottom:var(--safe-b);
   }
-  .card{
-    top:auto;left:0;right:0;bottom:0;width:100%;max-height:min(68dvh,32rem);
-    border-radius:1.15rem 1.15rem 0 0;padding:1.15rem .95rem calc(1.05rem + var(--safe-b));
-  }
-  .card-handle{
-    display:block;width:2.6rem;height:.28rem;border-radius:999px;background:rgba(255,255,255,.28);
-    margin:0 auto .55rem;
-  }
 }
 
 @media (prefers-reduced-motion:no-preference){
   .drawer,.card,.modal .box{transition:transform 350ms ease-out,opacity 350ms ease-out}
-  button,.pill,.iconish,.chip,.pin,.cluster,.unpinned-item{
+  button,.pill,.iconish,.chip,.unpinned-item{
     transition:transform 180ms cubic-bezier(.34,1.45,.64,1);
   }
-  button:active,.pill:active,.iconish:active,.chip:active,.pin:active,.cluster:active,.unpinned-item:active{
+  button:active,.pill:active,.iconish:active,.chip:active,.unpinned-item:active{
     transform:scale(.95);transition-duration:80ms;transition-timing-function:ease-out;
   }
-  .pin:active{transform:rotate(-45deg) scale(.95)}
 }
 @media (prefers-reduced-motion:reduce){
-  .drawer,.card,.modal .box,button,.pill,.iconish,.chip,.pin,.cluster,.unpinned-item{
+  .drawer,.card,.modal .box,button,.pill,.iconish,.chip,.unpinned-item{
     animation:none !important;transition:none !important;
   }
 }

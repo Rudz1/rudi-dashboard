@@ -1,0 +1,18 @@
+id,title,category,address,lat,lng,linked_to,details,date,source
+fake-harbour,SAMPLE Harbour Kiosk,place,1 Sample Quay Fakeport,54.97120,-1.61200,fake-car;fake-skipper,Obviously fake kiosk used only as sample Intelligence data.,2026-01-15,sample-sheet
+fake-car,SAMPLE Blue Hatchback,vehicle,Sample Quay car park Fakeport,54.97105,-1.61170,fake-owner,Fake hatchback. Nested under the harbour kiosk.,2026-01-16,sample-sheet
+fake-owner,SAMPLE Casey Placeholder,person,, , ,fake-note,Fake person linked to the sample car. No real identity.,2026-01-16,sample-sheet
+fake-note,SAMPLE parking note,note,,,,"Invented note: the hatchback was seen beside a paper boat display.",2026-01-16,sample-sheet
+fake-skipper,SAMPLE Skipper Dummy,person,,,,"Fake skipper linked to the harbour kiosk.",2026-01-15,sample-sheet
+fake-pier-1,SAMPLE Pier Dot A,place,Sample Pier Fakeport,54.96840,-1.60810,fake-bike,Fake pier pin A. Part of a seven-pin cluster for map testing.,2026-02-01,sample-sheet
+fake-pier-2,SAMPLE Pier Dot B,place,Sample Pier Fakeport,54.96855,-1.60790,,Fake pier pin B.,2026-02-01,sample-sheet
+fake-pier-3,SAMPLE Pier Dot C,place,Sample Pier Fakeport,54.96870,-1.60830,,Fake pier pin C.,2026-02-01,sample-sheet
+fake-pier-4,SAMPLE Pier Dot D,place,Sample Pier Fakeport,54.96825,-1.60840,,Fake pier pin D.,2026-02-01,sample-sheet
+fake-pier-5,SAMPLE Pier Dot E,place,Sample Pier Fakeport,54.96890,-1.60770,,Fake pier pin E.,2026-02-01,sample-sheet
+fake-pier-6,SAMPLE Pier Dot F,place,Sample Pier Fakeport,54.96810,-1.60760,,Fake pier pin F.,2026-02-01,sample-sheet
+fake-pier-7,SAMPLE Pier Dot G,place,Sample Pier Fakeport,54.96860,-1.60855,,Fake pier pin G.,2026-02-01,sample-sheet
+fake-bike,SAMPLE Paper Bicycle,vehicle,Sample Pier rack Fakeport,,,fake-owner,Fake bicycle nested under Pier Dot A. No map pin of its own.,2026-02-02,sample-sheet
+fake-library,SAMPLE Paper Library,place,9 Fiction Lane Sampleton,51.50740,-0.12780,fake-book,Fake library far from the harbour cluster.,2026-03-04,sample-sheet
+fake-book,SAMPLE Atlas of Nowhere,object,,,,"Fake book nested under the sample library.",2026-03-04,sample-sheet
+fake-cafe,SAMPLE Cloud Cafe,place,22 Demo Street Sampleton,55.95330,-3.18830,,Fake cafe used as a lone pin.,2026-03-12,sample-sheet
+fake-bridge,SAMPLE Glass Bridge,place,Sample Bridge Sampleton,53.48080,-2.24260,fake-cafe,Fake bridge pin. Linked to the cafe as a related place.,2026-04-01,sample-sheet

@@ -176,19 +176,45 @@
     function explodeOverlaps(list) {
       const used = {};
       const out = [];
-      list.forEach((item, i) => {
-        if (used[item.id]) return;
-        const group = [item];
-        used[item.id] = true;
-        list.forEach((other, j) => {
-          if (i === j || used[other.id]) return;
-          if (pixelDist(item, other) < 30) {
+      const cell = 30;
+      const buckets = {};
+      const projected = list.map((item) => {
+        const pt = map.project([item.lng, item.lat]);
+        return { item: item, x: pt.x, y: pt.y };
+      });
+      projected.forEach((dot, i) => {
+        const key = Math.round(dot.x / cell) + ":" + Math.round(dot.y / cell);
+        if (!buckets[key]) buckets[key] = [];
+        buckets[key].push(i);
+      });
+      function nearby(i) {
+        const dot = projected[i];
+        const cx = Math.round(dot.x / cell);
+        const cy = Math.round(dot.y / cell);
+        const hits = [];
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const group = buckets[(cx + dx) + ":" + (cy + dy)] || [];
+            group.forEach((j) => hits.push(j));
+          }
+        }
+        return hits;
+      }
+      projected.forEach((dot, i) => {
+        if (used[dot.item.id]) return;
+        const group = [dot.item];
+        used[dot.item.id] = true;
+        nearby(i).forEach((j) => {
+          if (j === i) return;
+          const other = projected[j].item;
+          if (used[other.id]) return;
+          if (pixelDist(dot.item, other) < 30) {
             group.push(other);
             used[other.id] = true;
           }
         });
         if (group.length > 1 && needsSpider(group)) {
-          spiderPositions(group).forEach((dot) => out.push(dot));
+          spiderPositions(group).forEach((spiderDot) => out.push(spiderDot));
         } else {
           group.forEach((one) => out.push({ item: one, lat: one.lat, lng: one.lng }));
         }
@@ -216,28 +242,30 @@
       return nodes.map((node, idx) => {
         const key = path + "/" + (node.id || idx);
         const openNow = !!expanded[key];
-        const nested = linkedHtml(node.linked, key);
-        const rows = [
-          ["Category", node.category],
-          ["Address", node.address],
-          ["Plate", node.plate],
-          ["Make", node.make],
-          ["Model", node.model],
-          ["Colour", node.colour],
-          ["Date", node.date],
-          ["Source", node.source],
-        ].filter((r) => r[1]).map((r) =>
-          '<div class="kv"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + "</div></div>"
-        ).join("");
+        let body = "";
+        if (openNow) {
+          const nested = linkedHtml(node.linked, key);
+          const rows = [
+            ["Category", node.category],
+            ["Address", node.address],
+            ["Plate", node.plate],
+            ["Make", node.make],
+            ["Model", node.model],
+            ["Colour", node.colour],
+            ["Date", node.date],
+            ["Source", node.source],
+          ].filter((r) => r[1]).map((r) =>
+            '<div class="kv"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + "</div></div>"
+          ).join("");
+          body = "<strong>" + esc(node.title || node.label || "") + "</strong>" +
+            (node.details ? '<p class="notes">' + esc(node.details) + "</p>" : "") +
+            rows + nested;
+        }
         return (
           '<button type="button" class="linked-btn" data-expand="' + esc(key) + '" aria-expanded="' + (openNow ? "true" : "false") + '">' +
             esc(node.label || node.title || "Linked") +
           "</button>" +
-          '<div class="linked-body" data-body="' + esc(key) + '"' + (openNow ? "" : " hidden") + ">" +
-            "<strong>" + esc(node.title || node.label || "") + "</strong>" +
-            (node.details ? '<p class="notes">' + esc(node.details) + "</p>" : "") +
-            rows + nested +
-          "</div>"
+          '<div class="linked-body" data-body="' + esc(key) + '"' + (openNow ? "" : " hidden") + ">" + body + "</div>"
         );
       }).join("");
     }
@@ -429,9 +457,9 @@
 
     map.on("move", scheduleLayout);
     map.on("zoom", scheduleLayout);
-    map.on("moveend", renderMarkers);
+    map.on("moveend", scheduleLayout);
     map.on("zoomend", renderMarkers);
-    map.on("resize", scheduleLayout);
+    map.on("resize", renderMarkers);
 
     return {
       setItems: function (next) {

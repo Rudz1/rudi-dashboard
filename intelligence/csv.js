@@ -96,16 +96,28 @@
     return byId;
   }
 
-  function nestLinked(entity, byId, seen) {
+  const NEST_MAX_DEPTH = 3;
+  const NEST_MAX_NODES = 48;
+
+  function nestLinked(entity, byId, seen, depth, budget) {
     const trail = seen || {};
-    if (!entity || trail[entity.id]) return [];
+    const level = depth || 0;
+    const left = budget || { n: NEST_MAX_NODES };
+    if (!entity || trail[entity.id] || level >= NEST_MAX_DEPTH || left.n <= 0) return [];
     trail[entity.id] = true;
-    return (entity.linkedIds || []).map((id) => {
+    const out = [];
+    const ids = entity.linkedIds || [];
+    for (let i = 0; i < ids.length; i++) {
+      if (left.n <= 0) break;
+      const id = ids[i];
+      if (trail[id]) continue;
       const child = byId[id];
+      left.n -= 1;
       if (!child) {
-        return { id: id, label: id, title: id, category: "", details: "Linked id is not in the unlocked data.", linked: [] };
+        out.push({ id: id, label: id, title: id, category: "", details: "Linked id is not in the unlocked data.", linked: [] });
+        continue;
       }
-      return {
+      out.push({
         id: child.id,
         label: child.title,
         title: child.title,
@@ -121,9 +133,10 @@
         lat: child.lat,
         lng: child.lng,
         color: child.color,
-        linked: nestLinked(child, byId, Object.assign({}, trail)),
-      };
-    });
+        linked: nestLinked(child, byId, trail, level + 1, left),
+      });
+    }
+    return out;
   }
 
   function toMapItems(byId) {

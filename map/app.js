@@ -646,15 +646,17 @@
     }
   }
 
+  function cryptoReady() {
+    return typeof PeopleCrypto !== "undefined" && PeopleCrypto && typeof PeopleCrypto.decrypt === "function";
+  }
+
   async function discover(includeLater) {
     const next = Object.assign({}, blobs);
-    for (let i = 0; i < SUBJECTS.length; i++) {
-      const s = SUBJECTS[i];
-      if (s.probeOnUnlock && !includeLater) continue;
-      if (next[s.id]) continue;
-      const result = await fetchBlob(s);
-      if (result.blob) next[s.id] = result.blob;
-    }
+    const pending = SUBJECTS.filter((s) => !(s.probeOnUnlock && !includeLater) && !next[s.id]);
+    const results = await Promise.all(pending.map((s) => fetchBlob(s).then((result) => ({ id: s.id, result: result }))));
+    results.forEach((row) => {
+      if (row.result && row.result.blob) next[row.id] = row.result.blob;
+    });
     blobs = next;
   }
   function gatePadding() {
@@ -674,23 +676,30 @@
   async function unlockWith(passphrase, onlyRemaining) {
     const pw = String(passphrase || "").trim();
     if (!pw) return { opened: 0, failed: 0 };
-    let opened = 0;
-    let failed = 0;
-    for (let i = 0; i < SUBJECTS.length; i++) {
-      const s = SUBJECTS[i];
-      if (!blobs[s.id]) continue;
-      if (unlocked[s.id]) continue;
-      if (onlyRemaining && unlocked[s.id]) continue;
+    if (!cryptoReady()) {
+      throw new Error("Decrypt helper failed to load.");
+    }
+    const pending = SUBJECTS.filter((s) => blobs[s.id] && !unlocked[s.id] && !(onlyRemaining && unlocked[s.id]));
+    const results = await Promise.all(pending.map(async (s) => {
       try {
         const graph = await PeopleCrypto.decrypt(blobs[s.id], pw);
         if (!graph || typeof graph !== "object" || Array.isArray(graph)) throw new Error("bad");
-        graphs[s.id] = graph;
-        unlocked[s.id] = true;
-        opened += 1;
+        return { id: s.id, graph: graph };
       } catch (e) {
-        failed += 1;
+        return { id: s.id, graph: null };
       }
-    }
+    }));
+    let opened = 0;
+    let failed = 0;
+    results.forEach((row) => {
+      if (!row.graph) {
+        failed += 1;
+        return;
+      }
+      graphs[row.id] = row.graph;
+      unlocked[row.id] = true;
+      opened += 1;
+    });
     return { opened: opened, failed: failed };
   }
 
@@ -860,6 +869,7 @@
     await discover();
     const session = readSession();
     if (session.length) {
+      $("err").textContent = "Unlocking…";
       let opened = 0;
       for (let i = 0; i < session.length; i++) {
         const result = await unlockWith(session[i], true);
@@ -881,7 +891,7 @@
     const pw = ($("pw").value || "").trim();
     if (!pw || btn.disabled) return;
     btn.disabled = true;
-    $("err").textContent = "Checking…";
+    $("err").textContent = "Unlocking…";
     try {
       await discover(true);
       const result = await unlockWith(pw, false);
@@ -907,8 +917,15 @@
     const pw = ($("pw-more").value || "").trim();
     if (!pw || btn.disabled) return;
     btn.disabled = true;
-    $("err-more").textContent = "Checking…";
-    const result = await unlockWith(pw, true);
+    $("err-more").textContent = "Unlocking…";
+    let result;
+    try {
+      result = await unlockWith(pw, true);
+    } catch (e) {
+      $("err-more").textContent = (e && e.message) || "Could not unlock.";
+      btn.disabled = false;
+      return;
+    }
     if (!result.opened) {
       $("err-more").textContent = "That passphrase did not unlock any remaining tab.";
       btn.disabled = false;

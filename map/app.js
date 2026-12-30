@@ -37,11 +37,13 @@
   };
 
   let map = null;
+  let overlay = null;
   let styleIndex = 0;
   let blobs = {};
   let graphs = {};
   let unlocked = {};
   let locations = [];
+  let intelItems = [];
   let markers = [];
   let filterPerson = "all";
   let searchTerm = "";
@@ -53,6 +55,8 @@
   let lastNominatim = 0;
   let toastTimer = null;
   let styleReady = false;
+  let intelOnly = false;
+  let researchOpen = false;
 
   function toast(msg) {
     const el = $("toast");
@@ -176,6 +180,33 @@
     }).filter((x) => x.entity);
   }
 
+  function linkedEntities(linked) {
+    return (linked || []).map((x) => {
+      const kids = [];
+      const props = (x.entity && x.entity.properties) || {};
+      Object.keys(props).forEach((key) => {
+        const value = textOf(props[key]);
+        if (!value || /photo/i.test(key)) return;
+        kids.push({
+          id: x.entity.id + ":" + key,
+          label: key.replace(/_/g, " "),
+          title: value,
+          category: key,
+          details: "",
+          linked: [],
+        });
+      });
+      return {
+        id: x.entity.id,
+        label: displayName(x.entity) || x.entity.type || "Linked",
+        title: displayName(x.entity),
+        category: x.entity.type || "",
+        details: x.entity.notes || (x.link && x.link.label) || "",
+        linked: kids,
+      };
+    });
+  }
+
   function extractFromGraph(subject, graph) {
     const byId = entityMap(graph);
     const found = [];
@@ -228,6 +259,7 @@
           sources: e.sources || "",
           people: contextPeople,
           facts: facts,
+          linked: linkedEntities(linked),
           coords: coordsFrom(props) || coordsFrom(e),
           custom: false,
         });
@@ -261,6 +293,7 @@
             sources: e.sources || "",
             people: contextPeople.length ? contextPeople : [{ id: e.id, name: displayName(e), role: key }],
             facts: facts,
+            linked: linkedEntities(linked),
             coords: coordsFrom(props),
             custom: false,
           });
@@ -284,6 +317,7 @@
             sources: e.sources || "",
             people: contextPeople,
             facts: facts,
+            linked: linkedEntities(linked),
             coords: onlyCoords,
             custom: false,
           });
@@ -323,6 +357,7 @@
         sources: "",
         people: c.subjectId ? [{ id: c.subjectId, name: sub.label, role: "custom pin" }] : [],
         facts: [],
+        linked: [],
         coords: { lat: num(c.lat), lng: num(c.lng) },
         custom: true,
       });
@@ -341,7 +376,9 @@
   function visibleLocations() {
     const q = searchTerm.trim().toLowerCase();
     return locations.filter((loc) => {
-      if (filterPerson !== "all" && loc.subjectId !== filterPerson) return false;
+      if (intelOnly) return false;
+      if (filterPerson !== "all" && filterPerson !== "intelligence" && loc.subjectId !== filterPerson) return false;
+      if (filterPerson === "intelligence") return false;
       if (!q) return true;
       const blob = [
         loc.title, loc.address, loc.town, loc.postcode, loc.notes, loc.category, loc.role,
@@ -352,62 +389,57 @@
     });
   }
 
+  function visibleIntel() {
+    const q = searchTerm.trim().toLowerCase();
+    if (filterPerson !== "all" && filterPerson !== "intelligence") return [];
+    return intelItems.filter((item) => {
+      if (!q) return true;
+      const blob = [item.title, item.address, item.details, item.category, item.source, item.date].join(" ").toLowerCase();
+      return blob.indexOf(q) !== -1;
+    });
+  }
+
   function clearMarkers() {
-    markers.forEach((m) => m.remove());
+    if (overlay) overlay.setItems([]);
     markers = [];
   }
 
-  function clusterItems(items, zoom) {
-    if (zoom >= 11.2) return items.map((loc) => ({ type: "pin", loc: loc, lat: loc.coords.lat, lng: loc.coords.lng }));
-    const cell = zoom < 3 ? 16 : zoom < 5 ? 8 : zoom < 7.5 ? 3.2 : zoom < 9.5 ? 1.1 : 0.28;
-    const buckets = {};
-    items.forEach((loc) => {
-      const key = Math.round(loc.coords.lat / cell) + ":" + Math.round(loc.coords.lng / cell);
-      if (!buckets[key]) buckets[key] = [];
-      buckets[key].push(loc);
-    });
-    return Object.keys(buckets).map((key) => {
-      const group = buckets[key];
-      if (group.length === 1) {
-        return { type: "pin", loc: group[0], lat: group[0].coords.lat, lng: group[0].coords.lng };
-      }
-      const lat = group.reduce((s, x) => s + x.coords.lat, 0) / group.length;
-      const lng = group.reduce((s, x) => s + x.coords.lng, 0) / group.length;
-      return { type: "cluster", group: group, lat: lat, lng: lng };
-    });
+  function toOverlayItem(loc) {
+    return {
+      id: loc.id,
+      kind: loc.kind || "research",
+      title: loc.title,
+      category: loc.category,
+      address: loc.address,
+      town: loc.town,
+      postcode: loc.postcode,
+      role: loc.role,
+      notes: loc.notes,
+      details: loc.details || loc.notes,
+      sources: loc.sources,
+      source: loc.source || loc.sources,
+      date: loc.date,
+      color: loc.color,
+      subjectId: loc.subjectId,
+      subjectLabel: loc.subjectLabel,
+      people: loc.people,
+      linked: loc.linked || [],
+      custom: !!loc.custom,
+      canMove: loc.kind !== "intelligence",
+      lat: loc.coords ? loc.coords.lat : loc.lat,
+      lng: loc.coords ? loc.coords.lng : loc.lng,
+    };
   }
 
   function renderMarkers() {
-    if (!map) return;
-    clearMarkers();
-    const pinned = visibleLocations().filter((loc) => loc.coords);
-    const zoom = map.getZoom();
-    clusterItems(pinned, zoom).forEach((item) => {
-      const el = document.createElement("button");
-      el.type = "button";
-      if (item.type === "cluster") {
-        el.className = "cluster";
-        el.textContent = String(item.group.length);
-        el.setAttribute("aria-label", item.group.length + " places");
-        el.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          flyToPoint(item.lng, item.lat, Math.min(12, map.getZoom() + 2.4), 20);
-        });
-      } else {
-        el.className = "pin" + (item.loc.custom ? " custom" : "");
-        el.style.setProperty("--c", item.loc.color);
-        el.title = item.loc.title;
-        el.setAttribute("aria-label", item.loc.title);
-        el.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          openLocation(item.loc.id, true);
-        });
-      }
-      const marker = new maplibregl.Marker({ element: el, anchor: item.type === "cluster" ? "center" : "bottom" })
-        .setLngLat([item.lng, item.lat])
-        .addTo(map);
-      markers.push(marker);
-    });
+    if (!map || !overlay) return;
+    if ($("app").hidden) {
+      overlay.setItems([]);
+      return;
+    }
+    const researchPins = visibleLocations().filter((loc) => loc.coords).map(toOverlayItem);
+    const intelPins = visibleIntel();
+    overlay.setItems(researchPins.concat(intelPins));
   }
 
   function flyToPoint(lng, lat, zoom, pitch) {
@@ -465,7 +497,8 @@
     const chips = ['<button type="button" class="chip' + (filterPerson === "all" ? " on" : "") + '" data-person="all">All</button>']
       .concat(unlockedList.map((s) =>
         '<button type="button" class="chip' + (filterPerson === s.id ? " on" : "") + '" data-person="' + esc(s.id) + '" style="color:' + esc(s.color) + '"><i></i>' + esc(s.label) + "</button>"
-      ));
+      ))
+      .concat(intelItems.length ? ['<button type="button" class="chip' + (filterPerson === "intelligence" ? " on" : "") + '" data-person="intelligence" style="color:#5ce1c5"><i></i>Intelligence</button>'] : []);
     el.innerHTML = chips.join("");
   }
 
@@ -497,62 +530,19 @@
     renderMarkers();
     const more = remainingSubjects();
     $("btn-unlock-more").hidden = more.length === 0;
-    if (selectedId) {
-      const loc = locations.find((x) => x.id === selectedId);
-      if (loc) fillCard(loc);
-      else closeCard();
-    }
+    if (selectedId && overlay) overlay.open(selectedId);
   }
 
-  function fillCard(loc) {
-    const people = (loc.people || []).map((p) => {
-      const sub = loc.subjectId;
-      return '<span class="person-pill" style="color:' + esc(loc.color) + '">' + esc(p.name) +
-        (p.role ? " · " + esc(p.role) : "") +
-        ' · <a class="research-link" href="../research/#' + esc(sub) + '">Open in Research</a></span>';
-    }).join(" ");
-    const facts = (loc.facts || []).map((f) =>
-      "<p class=\"notes\"><strong>" + esc(f.title) + "</strong>" + (f.label ? " · " + esc(f.label) : "") +
-      (f.notes ? "<br>" + esc(f.notes) : "") + "</p>"
-    ).join("");
-    const rows = [
-      ["Address", loc.address],
-      ["Town", loc.town],
-      ["Postcode", loc.postcode],
-      ["Role", loc.role],
-      ["Tab", loc.subjectLabel],
-      ["Sources", loc.sources],
-    ].filter((r) => r[1]).map((r) =>
-      '<div class="kv"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(r[1]) + "</div></div>"
-    ).join("");
-    $("card-body").innerHTML =
-      '<div class="kicker-row"><span class="type-pill">' + esc(loc.category) + "</span>" +
-      '<span class="type-pill" style="color:' + esc(loc.color) + '">' + esc(loc.subjectLabel) + "</span></div>" +
-      '<h2 class="title" id="card-title">' + esc(loc.title) + "</h2>" +
-      '<div class="meta">' + (loc.coords ? "Pinned on this device or from Research" : "Not pinned yet") + "</div>" +
-      (people ? '<div class="sec">Linked people</div><div class="kicker-row">' + people + "</div>" : "") +
-      rows +
-      (loc.notes ? '<div class="sec">Notes</div><p class="notes">' + esc(loc.notes) + "</p>" : "") +
-      (facts ? '<div class="sec">Linked facts</div>' + facts : "") +
-      '<div class="actions">' +
-        (loc.coords ? '<button type="button" class="iconish gold" data-zoom="' + esc(loc.id) + '">Zoom to house</button>' : "") +
-        '<button type="button" class="iconish" data-move="' + esc(loc.id) + '">Move pin</button>' +
-        (loc.custom ? '<button type="button" class="iconish" data-delete="' + esc(loc.id) + '">Delete custom pin</button>' : "") +
-      "</div>";
-  }
-
-  function openLocation(id, fly) {
-    const loc = locations.find((x) => x.id === id);
+  function openLocation(id) {
+    const loc = locations.find((x) => x.id === id) || intelItems.find((x) => x.id === id);
     if (!loc) return;
     selectedId = id;
-    fillCard(loc);
-    $("info-card").hidden = false;
     $("unpinned").hidden = true;
-    if (fly && loc.coords) flyHouse(loc);
+    if (overlay) overlay.open(id);
   }
   function closeCard() {
     selectedId = null;
-    $("info-card").hidden = true;
+    if (overlay) overlay.close();
   }
 
   function setMode(next, message) {
@@ -618,7 +608,7 @@
       const hit = await geocode(loc.query || loc.title);
       if (!hit) { toast("No OpenStreetMap match for that place."); return; }
       savePinCoord(id, hit.lat, hit.lng);
-      openLocation(id, true);
+      openLocation(id);
       toast("Pinned from OpenStreetMap.");
     } catch (e) {
       toast((e && e.message) || "Lookup failed.");
@@ -706,10 +696,30 @@
   function showApp() {
     $("gate").style.display = "none";
     $("app").hidden = false;
+    researchOpen = !intelOnly;
     rebuildLocations();
     refreshUi();
     clearGatePadding();
     if (map) map.resize();
+  }
+
+  async function loadIntelligence() {
+    if (!window.IntelligenceCsv) return;
+    try {
+      const loaded = await IntelligenceCsv.loadRows({ base: "../intelligence/" });
+      const byId = IntelligenceCsv.toEntities(loaded.rows);
+      intelItems = IntelligenceCsv.toMapItems(byId);
+    } catch (e) {
+      intelItems = [];
+    }
+  }
+
+  async function showIntelOnly() {
+    intelOnly = true;
+    researchOpen = false;
+    await loadIntelligence();
+    showApp();
+    toast("Showing Intelligence sample pins. Research stays locked.");
   }
 
   function lockAll(msg) {
@@ -719,6 +729,8 @@
     selectedId = null;
     filterPerson = "all";
     searchTerm = "";
+    intelOnly = false;
+    researchOpen = false;
     $("search").value = "";
     clearMarkers();
     closeCard();
@@ -750,6 +762,27 @@
       projection: { type: "globe" },
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    overlay = window.RudiMapOverlay ? RudiMapOverlay.create({
+      map: map,
+      host: document.body,
+      onOpen: function (item) { selectedId = item.id; $("unpinned").hidden = true; },
+      onClose: function () { selectedId = null; },
+      onAction: function (kind, id) {
+        if (kind === "move") {
+          pendingPlaceId = id;
+          setMode("move", "Tap the map to move this pin.");
+        }
+        if (kind === "delete") {
+          const store = loadStore();
+          store.custom = (store.custom || []).filter((c) => c.id !== id);
+          saveStore(store);
+          closeCard();
+          rebuildLocations();
+          refreshUi();
+          toast("Custom pin deleted.");
+        }
+      },
+    }) : null;
     map.on("style.load", () => {
       applyGlobe();
       styleReady = true;
@@ -761,15 +794,13 @@
       applyGateView();
       map.resize();
     });
-    map.on("zoomend", renderMarkers);
-    map.on("moveend", renderMarkers);
     map.on("click", (ev) => {
       if (mode === "place" && pendingPlaceId) {
         savePinCoord(pendingPlaceId, ev.lngLat.lat, ev.lngLat.lng);
         const id = pendingPlaceId;
         pendingPlaceId = null;
         setMode(null);
-        openLocation(id, true);
+        openLocation(id);
         toast("Pin placed.");
         return;
       }
@@ -778,7 +809,7 @@
         const id = pendingPlaceId;
         pendingPlaceId = null;
         setMode(null);
-        openLocation(id, true);
+        openLocation(id);
         toast("Pin moved.");
         return;
       }
@@ -815,6 +846,8 @@
       }
       if (opened) {
         rememberSession(session);
+        intelOnly = false;
+        await loadIntelligence();
         showApp();
         return;
       }
@@ -841,6 +874,8 @@
       rememberSession([pw]);
       $("pw").value = "";
       $("err").textContent = "";
+      intelOnly = false;
+      await loadIntelligence();
       showApp();
       if (remainingSubjects().length) toast("Some tabs need a different passphrase.");
     } catch (e) {
@@ -889,8 +924,8 @@
     renderUnpinned();
   });
   $("btn-close-unpinned").addEventListener("click", () => { $("unpinned").hidden = true; });
-  $("btn-close-card").addEventListener("click", closeCard);
   $("btn-locate-all").addEventListener("click", locateAll);
+  $("btn-intel-only").addEventListener("click", () => { showIntelOnly(); });
   $("btn-add").addEventListener("click", () => {
     if (mode === "add") { setMode(null); return; }
     pendingPlaceId = null;
@@ -915,31 +950,6 @@
       pendingPlaceId = place.getAttribute("data-place");
       setMode("place", "Tap the exact house footprint to pin this place.");
       $("unpinned").hidden = true;
-    }
-  });
-  $("card-body").addEventListener("click", (ev) => {
-    const zoom = ev.target.closest("[data-zoom]");
-    const move = ev.target.closest("[data-move]");
-    const del = ev.target.closest("[data-delete]");
-    if (zoom) {
-      const loc = locations.find((x) => x.id === zoom.getAttribute("data-zoom"));
-      if (loc) flyHouse(loc);
-      return;
-    }
-    if (move) {
-      pendingPlaceId = move.getAttribute("data-move");
-      setMode("move", "Tap the map to move this pin.");
-      return;
-    }
-    if (del) {
-      const id = del.getAttribute("data-delete");
-      const store = loadStore();
-      store.custom = (store.custom || []).filter((c) => c.id !== id);
-      saveStore(store);
-      closeCard();
-      rebuildLocations();
-      refreshUi();
-      toast("Custom pin deleted.");
     }
   });
   $("add-cancel").addEventListener("click", () => {
@@ -970,18 +980,19 @@
     setMode(null);
     rebuildLocations();
     refreshUi();
-    openLocation(id, true);
+    openLocation(id);
     toast("Private pin saved on this device.");
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape") return;
     if (!$("add-modal").hidden) { $("add-modal").hidden = true; pendingAdd = null; setMode(null); return; }
     if (!$("unlock-more").hidden) { $("unlock-more").hidden = true; return; }
-    if (!$("info-card").hidden) { closeCard(); return; }
+    if (overlay && overlay.selected()) { closeCard(); return; }
     if (!$("unpinned").hidden) { $("unpinned").hidden = true; return; }
     if (mode) setMode(null);
   });
 
   initMap();
+  loadIntelligence();
   bootUnlock();
 })();

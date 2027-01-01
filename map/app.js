@@ -12,12 +12,12 @@
     { id: "dark", label: "Dark", url: "https://tiles.openfreemap.org/styles/dark" },
   ];
   const SUBJECTS = [
-    { id: "lizzie", label: "Lizzie", file: "../research/data.enc.json", color: "#ff8fa3", optional: false },
-    { id: "heather", label: "Heather", file: "../research/data-heather.enc.json", color: "#6cc7ff", optional: true },
-    { id: "jodie", label: "Jodie", file: "../research/data-jodie.enc.json", color: "#f5c451", optional: true },
-    { id: "jodie-tinder", label: "Jodie Tinder", file: "../research/data-jodie-tinder.enc.json", color: "#f08cf0", optional: true },
-    { id: "karen", label: "Karen", file: "../research/data-karen.enc.json", color: "#7be0b0", optional: true },
-    { id: "krish", label: "Krish", file: "../research/data-krish.enc.json", color: "#ffa94d", optional: true, probeOnUnlock: true },
+    { id: "lizzie", label: "Tab 1", file: "../research/data.enc.json", color: "#ff8fa3", optional: false },
+    { id: "heather", label: "Tab 2", file: "../research/data-heather.enc.json", color: "#6cc7ff", optional: true },
+    { id: "jodie", label: "Tab 3", file: "../research/data-jodie.enc.json", color: "#f5c451", optional: true },
+    { id: "jodie-tinder", label: "Tab 4", file: "../research/data-jodie-tinder.enc.json", color: "#f08cf0", optional: true },
+    { id: "karen", label: "Tab 5", file: "../research/data-karen.enc.json", color: "#7be0b0", optional: true },
+    { id: "krish", label: "Tab 6", file: "../research/data-krish.enc.json", color: "#ffa94d", optional: true, probeOnUnlock: true },
   ];
   const PLACE_TYPES = {
     place: true, location: true, address: true, home: true, work: true, venue: true, city: true,
@@ -894,6 +894,14 @@
     $("err").textContent = "Unlocking…";
     try {
       await discover(true);
+      const anyFiles = SUBJECTS.some((s) => blobs[s.id]);
+      if (!anyFiles) {
+        $("pw").value = "";
+        $("err").textContent = "";
+        showApp();
+        btn.disabled = false;
+        return;
+      }
       const result = await unlockWith(pw, false);
       if (!result.opened) {
         $("err").textContent = "Could not decrypt any Research tab. Check the passphrase.";

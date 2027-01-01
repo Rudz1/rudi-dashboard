@@ -57,16 +57,16 @@
   const SUBJECTS = {
     lizzie: {
       id: "lizzie",
-      label: "Lizzie",
+      label: "Tab 1",
       file: "data.enc.json",
       remotePath: "research/data.enc.json",
       draftKey: "people-map-blob",
       downloadName: "research.enc.json",
-      allowMissing: false,
+      allowMissing: true,
     },
     heather: {
       id: "heather",
-      label: "Heather",
+      label: "Tab 2",
       file: "data-heather.enc.json",
       remotePath: "research/data-heather.enc.json",
       draftKey: "people-map-blob-heather",
@@ -75,7 +75,7 @@
     },
     jodie: {
       id: "jodie",
-      label: "Jodie",
+      label: "Tab 3",
       file: "data-jodie.enc.json",
       remotePath: "research/data-jodie.enc.json",
       draftKey: "people-map-blob-jodie",
@@ -84,7 +84,7 @@
     },
     "jodie-tinder": {
       id: "jodie-tinder",
-      label: "Jodie Tinder",
+      label: "Tab 4",
       file: "data-jodie-tinder.enc.json",
       remotePath: "research/data-jodie-tinder.enc.json",
       draftKey: "people-map-blob-jodie-tinder",
@@ -93,7 +93,7 @@
     },
     karen: {
       id: "karen",
-      label: "Karen",
+      label: "Tab 5",
       file: "data-karen.enc.json",
       remotePath: "research/data-karen.enc.json",
       draftKey: "people-map-blob-karen",
@@ -102,7 +102,7 @@
     },
     krish: {
       id: "krish",
-      label: "Krish",
+      label: "Tab 6",
       file: "data-krish.enc.json",
       remotePath: "research/data-krish.enc.json",
       draftKey: "people-map-blob-krish",
@@ -110,7 +110,7 @@
       allowMissing: true,
     },
   };
-  const LIZZIE_MISSING_MSG = "Encrypted data file is missing. Serve this folder over http and keep data.enc.json next to index.html.";
+  const MISSING_MSG = "No research data is published.";
 
   let publishedBlob = null;
   let passphrase = null;
@@ -178,8 +178,7 @@
     location.hash = id;
   }
   function decryptFailMessage(id) {
-    const label = (SUBJECTS[id] || SUBJECTS.lizzie).label;
-    return "Could not decrypt " + label + "'s research. Check the passphrase.";
+    return "Could not decrypt this research file. Check the passphrase.";
   }
   function pinRemotePath(id) {
     const subject = SUBJECTS[id] || SUBJECTS.lizzie;
@@ -512,19 +511,7 @@
   }
 
   async function hintIfLizzieMissing(gen) {
-    if (subjectId !== "lizzie" || passphrase) {
-      if (SUBJECTS[subjectId] && SUBJECTS[subjectId].allowMissing && !passphrase && gen === loadGen) $("err").textContent = "";
-      return;
-    }
-    try {
-      const res = await fetch(SUBJECTS.lizzie.file + "?t=" + Date.now(), { cache: "no-store" });
-      if (gen !== loadGen || subjectId !== "lizzie" || passphrase) return;
-      if (!res.ok) $("err").textContent = LIZZIE_MISSING_MSG;
-      else if ($("err").textContent === LIZZIE_MISSING_MSG) $("err").textContent = "";
-    } catch (e) {
-      if (gen !== loadGen || subjectId !== "lizzie" || passphrase) return;
-      $("err").textContent = LIZZIE_MISSING_MSG;
-    }
+    if (!passphrase && gen === loadGen) $("err").textContent = "";
   }
 
   /* Load and decrypt only `id`'s file. The other subject's graph is never read here. */
@@ -568,9 +555,7 @@
     }
 
     if (missing && !fileBlob) {
-      if (localOk) return { kind: "ok", graph: localGraph, publishedBlob: null, usingLocalDraft: true };
-      if (subject.allowMissing) return { kind: "empty" };
-      return { kind: "error", message: LIZZIE_MISSING_MSG };
+      return { kind: "empty" };
     }
 
     let published = null;
@@ -690,7 +675,7 @@
       if (gen !== loadGen || subjectId !== id) return;
       if (result.kind === "empty") {
         sessions[id] = blankSession();
-        showNote("empty", "No entries yet");
+        showNote("empty", "No research data is published.");
         bumpIdle();
         return;
       }

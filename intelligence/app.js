@@ -4,12 +4,12 @@
 
   const GLOBE = { center: [10, 24], zoom: 2.15, pitch: 0, bearing: 0 };
   const SUBJECTS = [
-    { id: "lizzie", label: "Lizzie", file: "../research/data.enc.json", color: "#ff8fa3" },
-    { id: "heather", label: "Heather", file: "../research/data-heather.enc.json", color: "#6cc7ff" },
-    { id: "jodie", label: "Jodie", file: "../research/data-jodie.enc.json", color: "#f5c451" },
-    { id: "jodie-tinder", label: "Jodie Tinder", file: "../research/data-jodie-tinder.enc.json", color: "#f08cf0" },
-    { id: "karen", label: "Karen", file: "../research/data-karen.enc.json", color: "#7be0b0" },
-    { id: "krish", label: "Krish", file: "../research/data-krish.enc.json", color: "#ffa94d" },
+    { id: "lizzie", label: "Tab 1", file: "../research/data.enc.json", color: "#ff8fa3" },
+    { id: "heather", label: "Tab 2", file: "../research/data-heather.enc.json", color: "#6cc7ff" },
+    { id: "jodie", label: "Tab 3", file: "../research/data-jodie.enc.json", color: "#f5c451" },
+    { id: "jodie-tinder", label: "Tab 4", file: "../research/data-jodie-tinder.enc.json", color: "#f08cf0" },
+    { id: "karen", label: "Tab 5", file: "../research/data-karen.enc.json", color: "#7be0b0" },
+    { id: "krish", label: "Tab 6", file: "../research/data-krish.enc.json", color: "#ffa94d" },
   ];
   const LIST_TYPES = { person: true, address: true, place: true, vehicle: true, plate: true, pet: true, organisation: true, event: true };
   const $ = (id) => document.getElementById(id);
@@ -223,7 +223,9 @@
     listItems = IntelligenceCsv.toListItems(byId);
     mapItems = IntelligenceCsv.toMapItems(byId);
     const opened = SUBJECTS.filter((s) => unlocked[s.id]).length;
-    $("source-banner").textContent = "Unlocked Research profiles. " + listItems.length + " linked records from " + opened + " tab" + (opened === 1 ? "" : "s") + ".";
+    $("source-banner").textContent = opened
+      ? ("Unlocked Research profiles. " + listItems.length + " linked records from " + opened + " tab" + (opened === 1 ? "" : "s") + ".")
+      : "No research data is published.";
     refresh();
   }
 
@@ -243,7 +245,7 @@
     $("gate").style.display = "flex";
     $("pw").value = "";
     $("err").textContent = msg || "";
-    $("source-banner").textContent = "Unlock to load encrypted Research profiles.";
+    $("source-banner").textContent = "No research data is published.";
     applyGateView();
     $("pw").focus();
   }
@@ -309,6 +311,16 @@
     $("err").textContent = "Unlocking…";
     try {
       await discover();
+      const anyFiles = SUBJECTS.some((s) => blobs[s.id]);
+      if (!anyFiles) {
+        passphrases = [];
+        $("pw").value = "";
+        $("err").textContent = "";
+        showApp();
+        $("source-banner").textContent = "No research data is published.";
+        btn.disabled = false;
+        return;
+      }
       const result = await unlockWith(pw);
       if (!result.opened) {
         $("err").textContent = "Could not decrypt any Research tab. Check the passphrase.";

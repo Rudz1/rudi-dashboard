@@ -16,7 +16,7 @@
     { id: "heather", label: "Tab 2", file: "../research/data-heather.enc.json", color: "#6cc7ff", optional: true },
     { id: "jodie", label: "Tab 3", file: "../research/data-jodie.enc.json", color: "#f5c451", optional: true },
     { id: "jodie-tinder", label: "Tab 4", file: "../research/data-jodie-tinder.enc.json", color: "#f08cf0", optional: true },
-    { id: "karen", label: "Tab 5", file: "../research/data-karen.enc.json", color: "#7be0b0", optional: true },
+    { id: "karen", label: "Karen", file: "../research/data-karen.enc.json", color: "#7be0b0", optional: true },
     { id: "krish", label: "Tab 6", file: "../research/data-krish.enc.json", color: "#ffa94d", optional: true, probeOnUnlock: true },
   ];
   const PLACE_TYPES = {

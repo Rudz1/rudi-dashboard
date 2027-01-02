@@ -57,7 +57,7 @@
   const SUBJECTS = {
     lizzie: {
       id: "lizzie",
-      label: "Tab 1",
+      label: "Lizzie",
       file: "data.enc.json",
       remotePath: "research/data.enc.json",
       draftKey: "people-map-blob",
@@ -66,7 +66,7 @@
     },
     heather: {
       id: "heather",
-      label: "Tab 2",
+      label: "Heather",
       file: "data-heather.enc.json",
       remotePath: "research/data-heather.enc.json",
       draftKey: "people-map-blob-heather",
@@ -75,7 +75,7 @@
     },
     jodie: {
       id: "jodie",
-      label: "Tab 3",
+      label: "Jodie",
       file: "data-jodie.enc.json",
       remotePath: "research/data-jodie.enc.json",
       draftKey: "people-map-blob-jodie",
@@ -84,7 +84,7 @@
     },
     "jodie-tinder": {
       id: "jodie-tinder",
-      label: "Tab 4",
+      label: "Jodie Tinder",
       file: "data-jodie-tinder.enc.json",
       remotePath: "research/data-jodie-tinder.enc.json",
       draftKey: "people-map-blob-jodie-tinder",
@@ -93,7 +93,7 @@
     },
     karen: {
       id: "karen",
-      label: "Tab 5",
+      label: "Karen",
       file: "data-karen.enc.json",
       remotePath: "research/data-karen.enc.json",
       draftKey: "people-map-blob-karen",
@@ -102,7 +102,7 @@
     },
     krish: {
       id: "krish",
-      label: "Tab 6",
+      label: "Krish",
       file: "data-krish.enc.json",
       remotePath: "research/data-krish.enc.json",
       draftKey: "people-map-blob-krish",
@@ -178,7 +178,8 @@
     location.hash = id;
   }
   function decryptFailMessage(id) {
-    return "Could not decrypt this research file. Check the passphrase.";
+    const label = (SUBJECTS[id] || SUBJECTS.lizzie).label;
+    return "Could not decrypt " + label + "'s research. Check the passphrase.";
   }
   function pinRemotePath(id) {
     const subject = SUBJECTS[id] || SUBJECTS.lizzie;
@@ -675,7 +676,7 @@
       if (gen !== loadGen || subjectId !== id) return;
       if (result.kind === "empty") {
         sessions[id] = blankSession();
-        showNote("empty", "No research data is published.");
+        showNote("empty", id === "karen" ? "No entries yet" : "No research data is published.");
         bumpIdle();
         return;
       }
